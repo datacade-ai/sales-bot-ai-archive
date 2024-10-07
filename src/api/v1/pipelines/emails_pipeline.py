@@ -7,7 +7,6 @@ from db_models.email_document import EmailDocument
 from db_models.whitelist_document import WhitelistDocument
 from pydantic_models.request_respose_models import Email, EmailRequest, EmailResponse, Research
 from api.v1.pipelines.helpers import bounce_ban_verification, check_and_mark_is_used_whitelist, create_apollo, extract_enriched_people_information, primary_domain_exlude_check, prospeo_finder
-from api.v1.prompts.create_problem_mappings import GeneralProofPointMapping, ProofPointMapping, SolutionMapping
 from api.v1.prompts.department_map import DepartmentMap
 from api.v1.prompts.select_recipient2 import SelectRecipient2
 from api.v1.prompts.target_company_about import TargetCompanyAbout
@@ -26,8 +25,6 @@ async def write_email_pipeline(email_request:EmailRequest):
 
     campaign1 = await CampaignDocument.find_one(CampaignDocument.campaign_id.__eq__(email_request.campaign_id))
     logger.info(campaign1)
-
-    campaign1 = await create_problem_mappings(campaign1)
 
     apollo = create_apollo()
     organization_domains = []
@@ -70,30 +67,30 @@ async def write_email_pipeline(email_request:EmailRequest):
 
 
 
-async def create_problem_mappings(campaign:CampaignDocument):
-    # Create mappings between pain points, solutions, and proof points
-    # This helps in generating more relevant email content
+# async def create_problem_mappings(campaign:CampaignDocument):
+#     # Create mappings between pain points, solutions, and proof points
+#     # This helps in generating more relevant email content
 
-    if campaign.problem_mappings is None:
-        solution_map = []
-        proof_point_map = []
+#     if campaign.problem_mappings is None:
+#         solution_map = []
+#         proof_point_map = []
         
-        for pp in campaign.pain_points:
-            new_solution_map = SolutionMapping(pain_point=pp, l=campaign.key_features).extract()
-            solution_map.append(new_solution_map.index)
-            logger.info(f"new_solution_map is {new_solution_map}")
-            new_proof_point_map = ProofPointMapping(pain_point=pp, l=campaign.proof_points).extract()
-            proof_point_map.append(new_proof_point_map.index)
-            logger.info(f"new_proof_point_map is {new_proof_point_map}")
-        general_proof_point = GeneralProofPointMapping(l=campaign.proof_points).extract()
-        logger.info(f"general_proof_point is {general_proof_point}")
-        campaign.problem_mappings = ProblemMapping(
-            solution_map=solution_map,
-            proof_point_map=proof_point_map,
-            general_proof_point=general_proof_point.index
-        )
-        await campaign.save()
-    return campaign
+#         for pp in campaign.pain_points:
+#             new_solution_map = SolutionMapping(pain_point=pp, l=campaign.key_features).extract()
+#             solution_map.append(new_solution_map.index)
+#             logger.info(f"new_solution_map is {new_solution_map}")
+#             new_proof_point_map = ProofPointMapping(pain_point=pp, l=campaign.proof_points).extract()
+#             proof_point_map.append(new_proof_point_map.index)
+#             logger.info(f"new_proof_point_map is {new_proof_point_map}")
+#         general_proof_point = GeneralProofPointMapping(l=campaign.proof_points).extract()
+#         logger.info(f"general_proof_point is {general_proof_point}")
+#         campaign.problem_mappings = ProblemMapping(
+#             solution_map=solution_map,
+#             proof_point_map=proof_point_map,
+#             general_proof_point=general_proof_point.index
+#         )
+#         await campaign.save()
+#     return campaign
 
 async def get_whitelist_domains(campaign_id, num_organizations):
     # Fetch whitelisted domains for the campaign

@@ -26,4 +26,3 @@ class WriteEmailsRequest(pydantic.BaseModel):
     proof_point: str  
     research: str
     approach: Approach
-    goal: str  
