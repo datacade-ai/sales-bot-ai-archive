@@ -24,8 +24,6 @@ class CampaignDocument(Document):
     org_id: int = Field(..., description="Organization ID")
     company_name: str = Field(..., description="Name of the company")
     product_service_description: str = Field(..., description="Description of the product/service")
-    pain_points: List[str] = Field(..., description="Pain points addressed by the product/service")
-    key_features: List[str] = Field(..., description="Key features of the product/service")
     proof_points: List[str] = Field(..., description="Proof points for the product/service")
     purpose: str = Field(..., description="Purpose of the campaign")
     product_service_name: str = Field(..., description="Name of the product/service")

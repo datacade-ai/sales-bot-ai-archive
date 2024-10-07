@@ -5,6 +5,7 @@ from variables import MONGO_CONNECTION_STRING, MONGO_DBNAME
 from db_models.campaign_document import CampaignDocument
 from db_models.email_document import EmailDocument
 from db_models.whitelist_document import WhitelistDocument
+from db_models.check_points import CheckPoint
 
 from typing import Optional
 
@@ -16,7 +17,8 @@ logger = get_logger()
 models = [
     CampaignDocument,
     EmailDocument,
-    WhitelistDocument
+    WhitelistDocument,
+    CheckPoint
 ]
 
 client: Optional[AsyncIOMotorClient] = None

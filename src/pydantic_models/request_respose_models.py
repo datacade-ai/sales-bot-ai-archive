@@ -1,5 +1,6 @@
 from pydantic import BaseModel,Field
 from src.pydantic_models.enums import *
+from typing import Optional
 
 class EmployeeRange(BaseModel):
     minimum: int # greater than zero validation check
@@ -8,9 +9,8 @@ class EmployeeRange(BaseModel):
 class Persona(BaseModel):
     job_titles : list[str]
     seniority : list[str]
-    pain_points_mapping:list[int]
-    key_features_mapping:list[int]
-    proof_points_mapping:list[int]
+    pain_points:list[str]
+    key_features:list[str]
 
 
 class CampaignDetails(BaseModel):
@@ -18,8 +18,6 @@ class CampaignDetails(BaseModel):
     org_id: int
     company_name: str
     product_service_description: str
-    pain_points: list[str]
-    key_features: list[str]
     proof_points: list[str]
     purpose: str
     product_service_name: str
@@ -55,7 +53,7 @@ class Email(BaseModel):
 class EmailResponse(BaseModel):
     organization_id: int
     campaign_id: int
-    emails : list[Email]
+    emails : Optional[list[Email]] = None
     research: list[Research]
     recipient_employee_apollo:dict
     recipient_organization_apollo:dict
