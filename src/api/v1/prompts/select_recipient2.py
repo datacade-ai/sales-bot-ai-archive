@@ -1,7 +1,7 @@
 from typing import Type
 from pydantic import BaseModel,Field
 
-from mirascope.openai import OpenAIExtractor,OpenAICallParams
+from mirascope.core import openai, Messages
 
 
 class Recipient(BaseModel):
@@ -9,8 +9,15 @@ class Recipient(BaseModel):
     employee_name: str = Field(description="The name of employee, otherwise no employee found")
     employee_found: bool = Field(description="True if relevant employee found, false otherwise")
 
-class SelectRecipient2(OpenAIExtractor[Recipient]):
-    extract_schema: Type[Recipient] = Recipient
+    
+
+class SelectRecipient2():
+
+    def __init__(self, job_titles:list[str], seniority:list[str], employees_s:str):
+        self.job_titles = job_titles
+        self.seniority = seniority
+        self.employees_s = employees_s
+
     prompt_template = """
 Your job is to select the most closest person from the employees list given their function and seniority level. 
 
@@ -41,8 +48,11 @@ seniority:
 {seniority}
 
 """
-    job_titles:list[str]
-    seniority:list[str]
-    employees_s:str
 
-    call_params = OpenAICallParams(model="gpt-4o", temperature=0)
+    @openai.call(model="gpt-4o",response_model=Recipient)
+    def extract(self) -> Recipient:
+        prompt = self.prompt_template.format(job_titles=self.job_titles, seniority=self.seniority, employees_s=self.employees_s)
+        return {
+            "messages":[Messages.User(content=prompt)],
+            "call_params" : {"temperature":0}
+        }

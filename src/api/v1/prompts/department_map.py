@@ -1,15 +1,18 @@
 from typing import Type
 from pydantic import BaseModel,Field
 
-from mirascope.openai import OpenAIExtractor,OpenAICallParams
-
+from mirascope.core import openai, Messages
 
 class ExcludeList(BaseModel):
     mappings: str = Field(description="employee -> department mapping")
     employee_list: list[str] = Field(description="list of the names of employees that do not map onto any of the given departments.")
 
-class DepartmentMap(OpenAIExtractor[ExcludeList]):
-    extract_schema: Type[ExcludeList] = ExcludeList
+class DepartmentMap():
+
+    def __init__(self, departments:list[str], employees_s:str):
+        self.departments = departments
+        self.employees_s = employees_s
+
     prompt_template = """
 Here is a list of Keywords: {departments}
 C-suite
@@ -42,6 +45,10 @@ Go-To-Market (GTM) Engineer - (Engineering)
 People Analyst - (Analytics)
 IT Recruiter  -> IT
 """
-    departments:list[str]
-    employees_s:str
-    call_params = OpenAICallParams(model="gpt-4o", temperature=0)
+    @openai.call(model="gpt-4o",response_model=ExcludeList)
+    def extract(self) -> ExcludeList:
+        prompt = self.prompt_template.format(departments=self.departments, employees_s=self.employees_s)
+        return {
+            "messages":[Messages.User(content=prompt)],
+            "call_params" : {"temperature":0}
+        }

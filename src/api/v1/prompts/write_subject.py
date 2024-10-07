@@ -1,8 +1,8 @@
 from typing import Type
 from pydantic import BaseModel,Field
 
-from mirascope.openai import OpenAIExtractor,OpenAICallParams
-from mirascope.anthropic import AnthropicCall, AnthropicCallParams
+from mirascope.v0.openai import OpenAIExtractor,OpenAICallParams
+from mirascope.v0.anthropic import AnthropicCall, AnthropicCallParams
 
 
 class Subject(BaseModel):

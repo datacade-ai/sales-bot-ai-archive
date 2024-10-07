@@ -1,7 +1,7 @@
 from typing import Type
 from pydantic import BaseModel,Field,computed_field
 
-from mirascope.openai import OpenAIExtractor,OpenAICallParams,OpenAICall
+from mirascope.v0.openai import OpenAIExtractor,OpenAICallParams,OpenAICall
 
 
 class EmailBody(BaseModel):
