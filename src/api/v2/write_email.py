@@ -20,11 +20,11 @@ def build_graph():
     graph_builder = StateGraph(State)
 
     graph_builder.add_node("open_ai_call", open_ai_call)
-    graph_builder.add_node("anthropic_call", anthropic_call)
+    # graph_builder.add_node("anthropic_call", anthropic_call)
 
     graph_builder.add_edge(START, "open_ai_call")
-    graph_builder.add_edge("open_ai_call", "anthropic_call")
-    graph_builder.add_edge("anthropic_call", END)
+    # graph_builder.add_edge("open_ai_call", "anthropic_call")
+    graph_builder.add_edge("open_ai_call", END)
 
     return graph_builder.compile()
 
@@ -62,7 +62,8 @@ def open_ai_call(state:State):
         "research": request.research,
         "tone": request.approach.tone,
         "formality": request.approach.formality,
-        "word_choice": request.approach.word_choice
+        "word_choice": request.approach.word_choice,
+        "instruction": state["instruction"]
     })
 
     system = \
@@ -81,9 +82,20 @@ def open_ai_call(state:State):
     response = openai_agent.invoke(state["messages"])
     state["messages"].append(response)
 
+    rewrite_prompt = HumanMessage(content=f"""
+    Now rewrite the email with the following instructions.
+    Do not use any information other than than what is already given in the last email.
+    <instructions>
+    {state['instruction']}
+    </instructions>
+    """)
+    state["messages"].append(rewrite_prompt)
+
+    response = openai_agent.invoke(state["messages"])
+    state["messages"].append(response)
     return {"messages": state["messages"]}
 
-def anthropic_call(state:State):
+async def anthropic_call(state:State):
     instruction = state["instruction"]
     logger.info("Calling Anthropic")
     anthropic_agent = ChatAnthropic(
@@ -91,14 +103,14 @@ def anthropic_call(state:State):
         temperature=0.0
     )
 
-    if instruction:
-        prompt = HumanMessage(content=f"rewrite the email with the following instruction: {instruction}")
-    else:
-        prompt = HumanMessage(content="rewrite the email")
+    messages = state["messages"]
 
-    state["messages"].append(prompt)
-    response = anthropic_agent.invoke(state["messages"])
-    return {"messages": state["messages"] + [response]}
+    prompt_file = open("src/api/v2/prompts/rewrite_email.txt").read()
+    prompt = prompt_file.format(email=messages[-1].content)
+    prompt_object = HumanMessage(content=prompt)
+    
+    response = await anthropic_agent.ainvoke([prompt_object])
+    return {"messages": state["messages"] + [prompt_object, response]}
 
 async def add_checkpoint(state:State):
     context = state["request"].context
@@ -106,26 +118,3 @@ async def add_checkpoint(state:State):
     messages = state["messages"]
     await CheckpointSaver.save_checkpoint(thread_id, messages)
     return {"messages": messages}
-
-async def update_checkpoint(state:State):
-    thread_id = state["request"].context.thread_id
-    await CheckpointSaver.update_checkpoint(thread_id, state["messages"])
-    return {"messages": state["messages"]}
-
-def rewrite_with_feedback(state:State):
-    instruction = state["instruction"]
-    anthropic_agent = ChatAnthropic(
-        model="REDACTED",
-        temperature=0.0
-    )
-
-    if instruction:
-        prompt = HumanMessage(content=f"rewrite the email with the following instruction: {instruction}")
-    else:
-        prompt = HumanMessage(content="rewrite the email")
-
-    state["messages"].append(prompt)
-    response = anthropic_agent.invoke(state["messages"])
-    return {"messages": state["messages"] + [response]}
-
-
