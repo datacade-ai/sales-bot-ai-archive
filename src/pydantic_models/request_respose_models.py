@@ -7,6 +7,7 @@ class EmployeeRange(BaseModel):
     maximum: int # greater than minimum validation check
 
 class Persona(BaseModel):
+    id:int
     job_titles : list[str]
     seniority : list[str]
     pain_points:list[str]

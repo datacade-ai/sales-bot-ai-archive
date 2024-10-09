@@ -13,6 +13,7 @@ from api.v1.prompts.target_company_about import TargetCompanyAbout
 from api.v1.websearch import gather_online_sources_wrapper1
 from src.logging import get_logger
 from variables import NEST_API_BASE
+from api.v1.apollo import ApolloAPI
 
 logger = get_logger()
 
@@ -147,7 +148,7 @@ def get_employees_from_apollo(apollo, org_id, estimated_num_employees, roles, se
 
 
 
-async def process_organization_apollo(campaign, apollo, j, employees_data, email_request, wl):
+async def process_organization_apollo(campaign, apollo:ApolloAPI, j, employees_data, email_request, wl):
     try:
         logger.info(f"Starting process_organization_apollo with j: {j['name']}")
         
@@ -162,11 +163,15 @@ async def process_organization_apollo(campaign, apollo, j, employees_data, email
             return
 
         employee_ids = get_employee_ids(employees_data, chosen_employees)
-        employee_enriched_data = apollo.bulk_people_enrichment(employee_ids)
-
-        for x in employee_enriched_data["matches"]:
+        employee_enriched_data:list[dict] = apollo.bulk_people_enrichment(employee_ids)["matches"]
+        print(f"Employees chosen: {len(employee_enriched_data)}")
+        inverted_chosen_employees = {v: k for k, v in chosen_employees.items()}
+        
+        for x in employee_enriched_data:
             try:
                 logger.info(f"Processing employee: {x.get('name', 'Unknown')}")
+                persona_id = inverted_chosen_employees[x.get("name")]
+                x["persona_id"] = persona_id
                 await process_employee(x, j, campaign, chosen_employees, email_request, wl)
             except Exception as e:
                 logger.error(f"Exception in processing employee: {e}")
@@ -192,7 +197,7 @@ def select_employees(campaign, employee_list):
     chosen_employees = {}
     employees_s = '\n'.join(employee_list)
 
-    for idx, persona in enumerate(campaign.personas):
+    for persona in campaign.personas:
         if not employees_s:
             break
 
@@ -207,7 +212,7 @@ def select_employees(campaign, employee_list):
         if remaining_employees:
             re = SelectRecipient2(job_titles=persona.job_titles, seniority=persona.seniority, employees_s=employees_s).extract()
             if re.employee_found:
-                chosen_employees[idx] = re.employee_name
+                chosen_employees[persona.id] = re.employee_name
 
     return chosen_employees
 
@@ -351,7 +356,7 @@ async def save_email_data(email_response:EmailResponse, wl, primary_domain):
         
         # Log the types of the arguments
         logger.info(f"Types - email_response: {type(email_response)}, wl: {type(wl)}, primary_domain: {type(primary_domain)}")
-        
+        print(f"User with persona {email_response.recipient_employee_apollo.get('persona_id')} sent to backend")
         save_email_data_url = f"{NEST_API_BASE}/campaigns.ai"
         headers = {"Content-Type": "application/json"}
         

@@ -1,7 +1,7 @@
 import pydantic
 from typing import Dict, Any,List
 from langchain_core.messages import BaseMessage
-from typing import Optional
+from typing import Optional, Literal
 
 class Approach(pydantic.BaseModel):
     tone: str
@@ -9,9 +9,13 @@ class Approach(pydantic.BaseModel):
     formality: str
     word_choice: str
 
-class Context(pydantic.BaseModel):
-    thread_id: Optional[str]
+class EmailInstructions(pydantic.BaseModel):
+    type: Literal["email", "followup","subject"]
+    order: int
     instruction: str
+
+class Context(pydantic.BaseModel):
+    instructions: List[EmailInstructions]
 
 class WriteEmailsRequest(pydantic.BaseModel):
     context: Context
