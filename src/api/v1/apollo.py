@@ -1,4 +1,5 @@
-import requests
+import aiohttp
+import asyncio
 import json
 
 #need to convert to async (using aiohttp?]
@@ -7,7 +8,7 @@ class ApolloAPI():
     def __init__(self, api_key):
         self.api_key = api_key 
 
-    def organization_search(self,
+    async def organization_search(self,
                         organization_num_employees_ranges=None, 
                         q_organization_keyword_tags=None,
                         organization_locations=None,
@@ -35,13 +36,15 @@ class ApolloAPI():
 
         json_object = json.dumps(data) 
 
-        response = requests.post(organization_search_url,data=json_object,headers=headers)
+        async with aiohttp.ClientSession() as session:
+            async with session.post(organization_search_url,data=json_object,headers=headers) as response:
+                response = await response.json()
 
-        return(json.loads(response.content))
+        return(response)
     
 
 
-    def bulk_organization_enrichment(self,
+    async def bulk_organization_enrichment(self,
                                     domains):
 
         headers = {"X-Api-Key": self.api_key,"Content-Type" : "application/json","Cache-Control" : "no-cache"}
@@ -51,12 +54,14 @@ class ApolloAPI():
 
         json_object = json.dumps(data)
 
-        response = requests.post(bulk_organization_enrichment_url,data=json_object,headers=headers)
+        async with aiohttp.ClientSession() as session:
+            async with session.post(bulk_organization_enrichment_url,data=json_object,headers=headers) as response:
+                response = await response.json()
 
-        return(json.loads(response.content))
+        return(response)
     
     
-    def get_employees(self,
+    async def get_employees(self,
                     organization_ids,
                     person_titles=None,
                     person_seniorities=None,
@@ -76,12 +81,14 @@ class ApolloAPI():
 
         json_object = json.dumps(data)
 
-        response = requests.post(people_search,data=json_object,headers=headers)
+        async with aiohttp.ClientSession() as session:
+            async with session.post(people_search,data=json_object,headers=headers) as response:
+                response = await response.json()
 
-        return(json.loads(response.content))
+        return(response)
     
 
-    def bulk_people_enrichment(self,
+    async def bulk_people_enrichment(self,
                                ids=None,emails=None):
         headers = {"X-Api-Key": self.api_key,"Content-Type" : "application/json","Cache-Control" : "no-cache"}
         bulk_people_enrichment_url = 'https://example.invalid'
@@ -101,6 +108,8 @@ class ApolloAPI():
 
         json_object = json.dumps(data) 
 
-        response = requests.post(bulk_people_enrichment_url,data=json_object,headers=headers)
+        async with aiohttp.ClientSession() as session:
+            async with session.post(bulk_people_enrichment_url,data=json_object,headers=headers) as response:
+                response = await response.json()
 
-        return(json.loads(response.content))
+        return(response)

@@ -50,13 +50,12 @@ async def write_email_pipeline(email_request:EmailRequest):
     roles = [job_title for persona in campaign1.personas for job_title in persona.job_titles]
     seniority = [level for persona in campaign1.personas for level in persona.seniority]
 
-
     for i in organization_domain_chunks:
-        bulk_organization_enrichment_results = apollo.bulk_organization_enrichment(i)
+        bulk_organization_enrichment_results = await apollo.bulk_organization_enrichment(i)
         for j in bulk_organization_enrichment_results["organizations"]:
             try:
                 estimated_num_employees = int(j["estimated_num_employees"])
-                employees_data = get_employees_from_apollo(apollo, j["id"], estimated_num_employees, roles, seniority)
+                employees_data = await get_employees_from_apollo(apollo, j["id"], estimated_num_employees, roles, seniority)
                 if employees_data is None:
                     continue
                 
@@ -103,14 +102,14 @@ async def get_whitelist_domains(campaign_id, num_organizations):
     
     return wl
 
-async def get_organization_domains_apollo(apollo, campaign, num_organizations, existing_domains):
+async def get_organization_domains_apollo(apollo:ApolloAPI, campaign, num_organizations, existing_domains):
     # Fetch additional organization domains from Apollo if needed
 
     organization_domains = existing_domains.copy()
     increment_page = 0
 
     while len(organization_domains) < num_organizations:
-        search_results = apollo.organization_search(
+        search_results = await apollo.organization_search(
             campaign.num_employees_range,
             campaign.keywords,
             campaign.locations,
@@ -132,16 +131,16 @@ async def get_organization_domains_apollo(apollo, campaign, num_organizations, e
 
     return organization_domains, campaign.apollo_curr_page + increment_page
 
-def get_employees_from_apollo(apollo, org_id, estimated_num_employees, roles, seniority):
+async def get_employees_from_apollo(apollo:ApolloAPI, org_id, estimated_num_employees, roles, seniority):
     # Fetch employee data from Apollo based on organization size and roles
 
         try:
             if estimated_num_employees > 100 and estimated_num_employees < 3000:
-                return apollo.get_employees([org_id], roles)
+                return await apollo.get_employees([org_id], roles)
             elif estimated_num_employees > 3000:
-                return apollo.get_employees([org_id], roles, seniority)
+                return await apollo.get_employees([org_id], roles, seniority)
             else:
-                return apollo.get_employees([org_id])
+                return await apollo.get_employees([org_id])
         except Exception as e:
             logger.info(f"Error in getting employees data: {e}")
             return None
@@ -163,7 +162,8 @@ async def process_organization_apollo(campaign, apollo:ApolloAPI, j, employees_d
             return
 
         employee_ids = get_employee_ids(employees_data, chosen_employees)
-        employee_enriched_data:list[dict] = apollo.bulk_people_enrichment(employee_ids)["matches"]
+        employee_enriched_data:list[dict] = await apollo.bulk_people_enrichment(employee_ids)
+        employee_enriched_data = employee_enriched_data["matches"]
         print(f"Employees chosen: {len(employee_enriched_data)}")
         inverted_chosen_employees = {v: k for k, v in chosen_employees.items()}
         
@@ -327,7 +327,7 @@ def get_proof_point_indexes(campaign, pain_point_index):
 
 async def create_email_response(campaign, email_request, info, j,x):
     # Create EmailResponse object with generated email content and metadata
-    research = get_about(info)
+    research = await get_about(info)
 
     return EmailResponse(
         organization_id=campaign.org_id,
@@ -341,7 +341,7 @@ async def get_next_email_id():
     email_id = await EmailDocument.find().max(EmailDocument.email_id)
     return email_id + 1 if email_id is not None else 1
 
-def get_about(info):
+async def get_about(info):
     try:
         about = TargetCompanyAbout(**info).extract()
         r1 = Research(heading="About the company", body=about.about_the_company)
