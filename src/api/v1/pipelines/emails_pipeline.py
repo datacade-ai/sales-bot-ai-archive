@@ -1,6 +1,4 @@
 import json
-import os
-import random
 import requests
 from db_models.campaign_document import CampaignDocument, ProblemMapping
 from db_models.email_document import EmailDocument
@@ -63,9 +61,12 @@ async def write_email_pipeline(email_request:EmailRequest):
             except Exception as e:
                 logger.info(f"Exception occurred: {e}")
     await campaign1.save()
-
-
-
+    campaign_id = campaign1.campaign_id
+    organization_id = campaign1.org_id
+    save_email_data_url = f"{NEST_API_BASE}/campaigns.ai/finishedProcessing?campaignId={campaign_id}"
+    response = requests.get(save_email_data_url)
+    logger.info(f"Backend prompted for next campaign: {response.status_code}")
+    logger.info(f"Response content: {response.content}")
 
 # async def create_problem_mappings(campaign:CampaignDocument):
 #     # Create mappings between pain points, solutions, and proof points

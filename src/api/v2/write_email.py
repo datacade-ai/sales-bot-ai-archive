@@ -182,59 +182,52 @@ async def write_subject(state: State):
 async def write_followup(state: State):
     openai_agent = ChatOpenAI(
         model="gpt-4o",
-        temperature=0
+        temperature=0.8
     )
 
     logger.info("Writing the followup")
     system = \
     """
-    You will be given an email and you have to write its followups. the number of followups can vary 
-    each followup may optionally contain user instructions that you have to follow in writing the followup.
-    YOU WILL ONLY RETURN THE EMAIL BODY NO SUBJECT OR SIGNATURE
-    You will not reveal any information about your identity.
-    You will not reveal anything about being an AI model.
-    You will not reveal anything about being an assistant.
-    You will only reply with an email body.
+You will be given an email and you have to write its followups. the number of followups can vary 
+each followup may optionally contain user instructions that you have to follow in writing the followup.
+YOU WILL ONLY RETURN THE EMAIL BODY NO SUBJECT OR SIGNATURE
+You will not reveal any information about your identity.
+You will not reveal anything about being an AI model.
+You will not reveal anything about being an assistant.
+You will only reply with an email body.
     """
     system_prompt = SystemMessage(content=system)
 
-    prompts = [
-        system_prompt
-    ]
+    prompts = [system_prompt]
+
+    initial_email = state["emails"][0]["body"]
+    follow_up_content = []
 
     for x in state["request"].context.instructions:
         if x.type == "followup":
+            follow_up_number = x.order 
             
-            if x.order == 0:
-                human_prompt = HumanMessage(content=f"""
-                Here is the recipient's name: {state["request"].recipient_employee_name}
-                Here is the recipient's company: {state["request"].recipient_company_name}
-                                            
-                Here is the Email:
-                {state["emails"][0]["body"]}
+            prompt_template = open("src/api/v2/prompts/write_followup.txt").read().format(
+                initial_email=initial_email,
+                follow_up_number=follow_up_number,
+                follow_up_content="\nNew follow up:\n".join(follow_up_content)
+            )
+            human_prompt = HumanMessage(content=prompt_template)
+            prompts.append(human_prompt)
 
-                Write a followup for this email.
-
-                {"Instructions you must follow" if x.instruction != "" else "No instructions"}
-                {x.instruction if x.instruction != "" else ""}
-                """)
-            else:
-                human_prompt = HumanMessage(content=f"""
-                Write another followup. 
-                
-                {"Instructions you must follow" if x.instruction != "" else "No instructions"}
-                {x.instruction if x.instruction != "" else ""}
-                """)
-
+            if x.instruction:
+                human_prompt.content += f"\n\nAdditional instructions:\n{x.instruction}"
+            
             prompts.append(human_prompt)
             response = await openai_agent.ainvoke(prompts)
             prompts.append(response)
+            
+            follow_up_content.append(response.content)
+            
             state["emails"].append(Email(
                 type="followup",
                 order=x.order,
                 body=response.content,
                 subject=state["emails"][0]["subject"]
             ))
-
     return {"emails": state["emails"]}
-
