@@ -247,6 +247,7 @@ async def process_employee(x, j, campaign, chosen_employees, email_request, wl):
         email_response = await create_email_response(campaign, email_request, info, j, x)
 
         logger.info(f"About to save email data. j['primary_domain']: {j['primary_domain']}, type: {type(j['primary_domain'])}")
+        logger.info(f"email_response is {email_response.research}")
         await save_email_data(email_response, wl, j["primary_domain"])
     except AttributeError as e:
         logger.error(f"AttributeError in process_employee: {e}")
@@ -344,11 +345,18 @@ async def get_next_email_id():
 
 async def get_about(info):
     try:
-        about = TargetCompanyAbout(**info).extract()
+        about = TargetCompanyAbout(
+            recipient_employee_name=info["recipient_employee_name"],
+            recipient_employee_title=info["recipient_employee_title"],
+            recipient_organization=info["recipient_organization"],
+            online_sources=info["online_sources"]
+        ).extract()
         r1 = Research(heading="About the company", body=about.about_the_company)
         r2 = Research(heading="About the employee", body=about.about_the_employee)
+        print(f"[r1, r2] is {r1} \n {r2}")
         return [r1, r2]
-    except:
+    except Exception as e:
+        logger.error(f"Error in get_about: {e}")
         return [Research(heading="About the company", body="No information available")]
 
 async def save_email_data(email_response:EmailResponse, wl, primary_domain):
@@ -370,18 +378,16 @@ async def save_email_data(email_response:EmailResponse, wl, primary_domain):
             logger.info("check_and_mark_is_used_whitelist completed")
             
             logger.info("About to create EmailDocument")
-            # email_document = EmailDocument(
-            #     email_id=email_response.emails[0].email_id,
-            #     order=email_response.emails[0].order,
-            #     subject_line=email_response.emails[0].subject_line,
-            #     email_body=email_response.emails[0].email_body,
-            #     campaign_id=email_response.campaign_id,
-            #     org_id=email_response.organization_id,
-            #     primary_domain=primary_domain,
-            #     recipient_employee_email=email_response.recipient_employee_apollo["email"]
-            # )
-            # logger.info("About to insert EmailDocument")
-            # await email_document.insert()
+            email_document = EmailDocument(
+                email_id=await get_next_email_id(),
+                campaign_id=email_response.campaign_id,
+                org_id=email_response.organization_id,
+                primary_domain=primary_domain,
+                recipient_employee_email=email_response.recipient_employee_apollo["email"]
+            )
+
+            logger.info("About to insert EmailDocument")
+            await email_document.insert()
             
             logger.info("Email sent and saved")
         else:

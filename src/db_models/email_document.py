@@ -2,7 +2,8 @@ from beanie import Document
 from pydantic_models.request_respose_models import Email
 from datetime import datetime
 
-class EmailDocument(Document,Email):
+class EmailDocument(Document):
+    email_id: int
     campaign_id: int #replace with backlink
     org_id: int
 
