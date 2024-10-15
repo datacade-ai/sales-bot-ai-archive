@@ -9,7 +9,7 @@ from api.v1.apollo import ApolloAPI
 # from api.v1.zerobouncesdk import ZeroBounce, ZBException
 import asyncio
 from variables import MONGO_PASSWORD,MONGO_USERNAME,APOLLO_API_KEY,PROSPEO_API_KEY,BOUNCE_BAN_API_KEY
-
+import aiohttp
 logger = logging.getLogger(__name__)
 
 def create_db_connection():
@@ -51,21 +51,24 @@ async def bounce_ban_verification(email, domain=None):
             'Authorization': BOUNCE_BAN_API_KEY
         }
 
-        response = requests.get(url, headers=required_headers)
-        results = response.json()
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, headers=required_headers) as response:
+                results = await response.json()
         url = f"https://example.invalid{results['id']}"
         while results['status'] == 'verifying' or results['status'] == 'queue':
             logger.info(f"results: {results}")
             if results['status'] == 'verifying':
-                logger.info("Sleeping for ",results['try_again_at'])
+                logger.info("Sleeping for ", results['try_again_at'])
                 await asyncio.sleep(results['try_again_at'])
-                response = requests.get(url, headers=required_headers)
-                results = response.json()
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(url, headers=required_headers) as response:
+                        results = await response.json()
             else:
                 logger.info("Sleeping for 10 seconds")
                 await asyncio.sleep(10)
-                response = requests.get(url, headers=required_headers)
-                results = response.json()
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(url, headers=required_headers) as response:
+                        results = await response.json()
 
         logger.info(f"results: {results}")
         col = await get_collection("bounceban")
@@ -90,8 +93,10 @@ async def prospeo_finder(domain,first_name=None,last_name=None,full_name=None):
     if full_name:
         data["full_name"] = full_name
 
-    response = requests.post(url, json=data, headers=required_headers)
-    results= response.json()
+    async with aiohttp.ClientSession() as session:
+        async with session.post(url, json=data, headers=required_headers) as response:
+            results = await response.json()
+
     if results['error'] == False:
         results = results["response"]
         col = await get_collection("prospeo")

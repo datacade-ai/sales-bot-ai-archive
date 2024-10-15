@@ -227,7 +227,7 @@ async def process_employee(x, j, campaign, chosen_employees, email_request, wl):
         
         info = extract_enriched_people_information(x)
         logger.info(f"info extracted {info}")
-        info["online_sources"] = gather_online_sources_wrapper1(info, max_length=10000, num=3)
+        info["online_sources"] = await gather_online_sources_wrapper1(info, max_length=10000, num=3)
         logger.info(f"info after online sources {info['online_sources'][-30:]}")
         
         if not isinstance(j, dict):
@@ -351,6 +351,7 @@ async def get_about(info):
             recipient_organization=info["recipient_organization"],
             online_sources=info["online_sources"]
         ).extract()
+        print(f"<>about is {about.model_dump_json()}")
         r1 = Research(heading="About the company", body=about.about_the_company)
         r2 = Research(heading="About the employee", body=about.about_the_employee)
         print(f"[r1, r2] is {r1} \n {r2}")

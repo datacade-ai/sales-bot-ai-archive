@@ -7,6 +7,8 @@ import urllib.request
 import os
 import logging
 import requests
+import aiohttp
+import asyncio
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +35,15 @@ def text_from_html(body):
     visible_texts = filter(tag_visible, texts)
     return u" ".join(t.strip() for t in visible_texts)
 
-def gather_online_sources(search_results,max_length=10000):
+async def gather_online_sources(search_results,max_length=10000):
     text=''
     for result in search_results:
         try:
             print(result["link"])
-            req = urllib.request.Request(result["link"], headers={'User-Agent' : "Magic Browser"})
-            con = urllib.request.urlopen(req)
-            text1= text_from_html(con.read())
+            async with aiohttp.ClientSession() as session:
+                async with session.get(result["link"], headers={'User-Agent': "Magic Browser"}) as response:
+                    content = await response.text()
+                    text1 = text_from_html(content)
             if (len(text.split()) + len(text1.split())) < max_length:
                 text = text + text1
         except:
@@ -51,38 +54,39 @@ def calculate_search_term(recipient_organization,recipient_employee_name):
     return recipient_organization + recipient_employee_name
 
 
-def gather_online_sources_wrapper(info,max_length=10000,num=5):
+async def gather_online_sources_wrapper(info,max_length=10000,num=5):
     GOOGLE_SEARCH_API_KEY = os.environ.get('GOOGLE_SEARCH_API_KEY')
     GOOGLE_SEARCH_CSE_ID = os.environ.get('GOOGLE_SEARCH_CSE_ID')
     search_term = info["recipient_organization"] + ' ' + info["recipient_employee_name"]
     search_results = google_search(
                 search_term, GOOGLE_SEARCH_API_KEY, GOOGLE_SEARCH_CSE_ID, num=num)
     
-    return gather_online_sources(search_results,max_length=max_length)
+    return await gather_online_sources(search_results,max_length=max_length)
 
 
-def gather_online_sources_wrapper1(info,max_length=10000,num=5):
+async def gather_online_sources_wrapper1(info,max_length=10000,num=5):
     logger.info("enter gather_online_sources_wrapper1")
     search_term = info["recipient_organization"] + ' ' + info["recipient_employee_name"]
-    links = serper_to_links(search_term,num=num)
+    links = await serper_to_links(search_term,num=num)
 
-    return gather_online_sources1(links,max_length=max_length)
+    return await gather_online_sources1(links,max_length=max_length)
 
-def gather_online_sources1(links,max_length=10000):
+async def gather_online_sources1(links,max_length=10000):
     text=''
     for i in links:
         try:
             print(i)
-            req = urllib.request.Request(i, headers={'User-Agent' : "Magic Browser"})
-            con = urllib.request.urlopen(req,timeout=10)
-            text1= text_from_html(con.read())
+            async with aiohttp.ClientSession() as session:
+                async with session.get(i, headers={'User-Agent': "Magic Browser"}, timeout=10) as response:
+                    content = await response.text()
+            text1= text_from_html(content)
             if (len(text.split()) + len(text1.split())) < max_length:
                 text = text + text1
         except BaseException as e:
             print("An exception occurred", e)
     return text
 
-def serper_to_links(q,num=5):
+async def serper_to_links(q,num=5):
     SERPER_API_KEY = os.environ.get('SERPER_API_KEY')
     url = "https://example.invalid"
 
@@ -94,10 +98,11 @@ def serper_to_links(q,num=5):
       'Content-Type': 'application/json'
     }
 
-    response = requests.request("POST", url, headers=headers, data=payload)
+    async with aiohttp.ClientSession() as session:
+        async with session.post(url, headers=headers, data=payload) as response:
+            response_text = await response.json()
     
-    sr = json.loads(response.text)
-    sr = sr["organic"][:num]
+    sr = response_text["organic"][:num]
     l = []
     for i in sr:
         l.append(i["link"])
