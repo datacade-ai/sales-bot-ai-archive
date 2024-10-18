@@ -1,0 +1,58 @@
+from beanie import init_beanie
+from motor.motor_asyncio import AsyncIOMotorClient 
+from variables import MONGO_CONNECTION_STRING, MONGO_DBNAME
+
+from db_models.campaign_document import CampaignDocument
+from db_models.email_document import EmailDocument
+from db_models.whitelist_document import WhitelistDocument
+from db_models.check_points import CheckPoint
+
+from typing import Optional
+
+import sys
+from src.logging import get_logger
+
+logger = get_logger()
+
+models = [
+    CampaignDocument,
+    EmailDocument,
+    WhitelistDocument,
+    CheckPoint
+]
+
+client: Optional[AsyncIOMotorClient] = None
+
+# Get the MongoDB client (singleton pattern)
+async def get_client() -> AsyncIOMotorClient:
+    global client
+
+    if client is None:
+        client = AsyncIOMotorClient(MONGO_CONNECTION_STRING)
+    return client
+
+# Get the database reference
+async def get_db(dbname: Optional[str] = 'sales_bot'):
+    client = await get_client()
+    return client[dbname if dbname else MONGO_DBNAME]
+
+async def get_collection(collection_name:str):
+    db = await get_db()
+    return db[collection_name]
+
+# Initialize Beanie and MongoDB connection
+async def init_db():
+    try:
+        async_mongodb_database = await get_db()
+        connection = await init_beanie(
+            database=async_mongodb_database,
+            document_models=models,
+        )
+
+        data = await get_collection("campaigns")
+ 
+        logger.info(f"MongoDB connected: {data.name}")
+
+    except Exception as e:
+        logger.error(f"Failed to start MongoDB. error={e}")
+        sys.exit(1)
