@@ -103,7 +103,7 @@ async def get_whitelist_domains(campaign_id, num_organizations):
     
     return wl
 
-async def get_organization_domains_apollo(apollo:ApolloAPI, campaign, num_organizations, existing_domains):
+async def get_organization_domains_apollo(apollo:ApolloAPI, campaign:CampaignDocument, num_organizations, existing_domains):
     # Fetch additional organization domains from Apollo if needed
 
     organization_domains = existing_domains.copy()
