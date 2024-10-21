@@ -32,9 +32,11 @@ async def get_client() -> AsyncIOMotorClient:
     return client
 
 # Get the database reference
-async def get_db(dbname: Optional[str]):
+async def get_db(dbname: Optional[str] = None):
     client = await get_client()
-    return client[dbname if dbname else MONGO_DBNAME]
+    db = dbname if dbname else MONGO_DBNAME
+    logger.info(f"using db: {db}")
+    return client[db]
 
 async def get_collection(collection_name:str):
     db = await get_db()
