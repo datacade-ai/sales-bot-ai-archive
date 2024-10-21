@@ -27,6 +27,7 @@ async def insert_campaign(campaign_details : CampaignDetails,search_parameters:S
 
 @router.post("/emails")
 async def email_request(email_request : EmailRequest,background_tasks: BackgroundTasks):
+    logger.info("looking for campaign: ",email_request.campaign_id)
     campaign1 = await CampaignDocument.find_one(CampaignDocument.campaign_id.__eq__(email_request.campaign_id))
     if campaign1 is None:
         raise HTTPException(status_code=401, detail="campaign doesnt exists")
@@ -49,3 +50,9 @@ async def email_request(white_list_request : WhitelistRequest):
             l.append(wld)
         await WhitelistDocument.insert_many(l)
         return {"message": "success"}
+
+@router.get("/all-campaigns")
+async def all_campaigns():
+    campaigns = await CampaignDocument.find_all().to_list()
+    return campaigns
+
