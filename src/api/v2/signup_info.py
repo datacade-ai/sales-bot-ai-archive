@@ -23,7 +23,8 @@ async def get_user_by_email(email:SignupInfoRequest):
     "first_name":person.get("person", {}).get("name",None),
     "linkedin_url":person.get("person", {}).get("linkedin_url",None),
     "designation":person.get("person", {}).get("title",None),
-    "phone":person.get("person", {}).get("phone_numbers",[{}])[0].get("sanitized_number",None)
+    "phone":person.get("person", {}).get("phone_numbers",[{}])[0].get("sanitized_number",None),
+    "photo_url":person.get("person", {}).get("photo_url",None)
     }
 
     organization_info = {
@@ -34,7 +35,8 @@ async def get_user_by_email(email:SignupInfoRequest):
         "description": person.get("person", {}).get("organization", {}).get("short_description",None),
         "linkedin": person.get("person", {}).get("organization", {}).get("linkedin_url",None),
         "company_size": person.get("person", {}).get("organization", {}).get("estimated_num_employees",None),
-        "revenue": person.get("person", {}).get("organization", {}).get("annual_revenue",None)
+        "revenue": person.get("person", {}).get("organization", {}).get("annual_revenue",None),
+        "logo_url": person.get("person", {}).get("organization", {}).get("logo_url",None)
     }
 
     return {"person_info":person_info, "organization_info":organization_info}
