@@ -6,8 +6,7 @@ from typing import Optional, Literal
 class Approach(pydantic.BaseModel):
     tone: str
     language: str
-    formality: str
-    word_choice: str
+    personality: str
 
 class EmailInstructions(pydantic.BaseModel):
     type: Literal["email", "followup","subject"]
