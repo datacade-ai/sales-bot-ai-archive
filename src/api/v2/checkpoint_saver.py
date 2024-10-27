@@ -1,30 +1,55 @@
-from db_models.check_points import CheckPoint
-from langchain_core.messages import BaseMessage, messages_from_dict, messages_to_dict
-from typing import Dict, Any, List
+from langgraph.checkpoint.base import BaseCheckpointSaver, RunnableConfig, Checkpoint, CheckpointMetadata, ChannelVersions
+from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
+from src.database import get_client, get_db
+from db_models.check_points import CheckPoint as CheckPointModel
 
-class CheckpointSaver:
-    @staticmethod
-    async def save_checkpoint(thread_id: str, messages: List[BaseMessage]):
-        messages_list = messages_to_dict(messages)
-        await CheckPoint(
-            thread_id=thread_id,
-            messages=messages_list
-        ).save()
-        return True
+class CheckpointSaver(BaseCheckpointSaver):
+    client: AsyncIOMotorClient
+    db: AsyncIOMotorDatabase
+    collection: CheckPointModel
 
-    @staticmethod
-    async def get_checkpoint(thread_id: str) -> CheckPoint | None:
-        checkpoint = await CheckPoint.find_one({"thread_id": thread_id})
+    async def __init__(self):
+        super().__init__()
+        self.client = await get_client()
+        self.db = await get_db()
 
-        if checkpoint:
-            checkpoint.messages = messages_from_dict(checkpoint.messages)
+    async def aput(
+        self,
+        config: RunnableConfig,
+        checkpoint: Checkpoint,
+        metadata: CheckpointMetadata,
+        new_versions: ChannelVersions,
+    ) -> RunnableConfig:
+        thread_id = config["configurable"]["thread_id"]
+        checkpoint_ns = config["configurable"]["checkpoint_ns"]
+        checkpoint_id = checkpoint["id"]
 
-        return checkpoint
+        type_, serialized_checkpoint = self.serde.dumps_typed(checkpoint)
+        
+        doc = {
+            "parent_checkpoint_id": config["configurable"].get("checkpoint_id"),
+            "type": type_,
+            "checkpoint": serialized_checkpoint,
+            "metadata": self.serde.dumps(metadata),
+        }
 
-    @staticmethod
-    async def update_checkpoint(thread_id: str, messages: List[BaseMessage]):
-        checkpoint = await CheckPoint.find_one(CheckPoint.thread_id == thread_id)
-        checkpoint.messages = messages_to_dict(messages)
-        await checkpoint.save()
-        return True
+        upsert_query = {
+            "thread_id": thread_id,
+            "checkpoint_ns": checkpoint_ns,
+            "checkpoint_id": checkpoint_id,
+        }
 
+        # Perform your operations here
+        existing = await self.collection.find_one(upsert_query)
+        if existing:
+            await self.collection.update(upsert_query, doc)
+        else:
+            await self.collection.insert_one(doc)
+
+        return {
+            "configurable": {
+                "thread_id": thread_id,
+                "checkpoint_ns": checkpoint_ns,
+                "checkpoint_id": checkpoint_id,
+            }
+        }
