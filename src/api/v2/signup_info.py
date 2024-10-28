@@ -2,22 +2,11 @@ import aiohttp
 import json
 from .request_response.signup_info import SignupInfoRequest
 import os
+from .apollo import ApolloAPI
 
 async def get_user_by_email(email:SignupInfoRequest):
-    url = "https://example.invalid"
-    headers = {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-cache",
-        "X-Api-Key": os.environ.get("APOLLO_API_KEY")
-    }
-
-    data = {
-        "email":email.email
-    }
-
-    async with aiohttp.ClientSession() as session:
-        async with session.post(url,headers=headers,data=json.dumps(data)) as response:
-            person = await response.json()
+    apollo = ApolloAPI()
+    person = await apollo.find_lead_by_email(email.email)
     
     person_info = {
     "first_name":person.get("person", {}).get("name",None),

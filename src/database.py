@@ -5,7 +5,7 @@ from variables import MONGO_CONNECTION_STRING, MONGO_DBNAME
 from db_models.campaign_document import CampaignDocument
 from db_models.email_document import EmailDocument
 from db_models.whitelist_document import WhitelistDocument
-from db_models.check_points import CheckPoint
+from db_models.check_points import CheckPointModel
 
 from typing import Optional
 
@@ -18,7 +18,7 @@ models = [
     CampaignDocument,
     EmailDocument,
     WhitelistDocument,
-    CheckPoint
+    CheckPointModel
 ]
 
 client: Optional[AsyncIOMotorClient] = None

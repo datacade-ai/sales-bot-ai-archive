@@ -5,7 +5,7 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import SystemMessage, HumanMessage
 from typing import TypedDict, Literal, Optional
 from src.logging import get_logger
-from .request_response.write_email import WriteEmailsRequest
+from ...request_response.write_email import WriteEmailsRequest
 from langgraph.graph import StateGraph, START, END
 
 logger = get_logger()
@@ -57,7 +57,7 @@ async def write_body(state: State):
     )
 
     request = state["request"]
-    prompt_raw = open("src/api/v2/prompts/write_email.txt").read()
+    prompt_raw = open("src/api/v2/agents/write_email/prompts/write_email.txt").read()
     prompt = prompt_raw.format(**{
         "organization_name": request.organization_name,
         "recipient_employee_name": request.recipient_employee_name,
@@ -74,7 +74,7 @@ async def write_body(state: State):
 
 
     request = state["request"]
-    sys_prompt_raw = open("src/api/v2/prompts/personality_sys.txt", encoding="utf8").read()
+    sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
@@ -143,7 +143,7 @@ async def write_subject(state: State):
     )
 
     request = state["request"]
-    sys_prompt_raw = open("src/api/v2/prompts/personality_sys.txt", encoding="utf8").read()
+    sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
@@ -158,7 +158,7 @@ async def write_subject(state: State):
     # """
 
     system_prompt = SystemMessage(content=system)
-    subject_prompt_raw = open("src/api/v2/prompts/rewrite_subject.txt").read()
+    subject_prompt_raw = open("src/api/v2/agents/write_email/prompts/rewrite_subject.txt").read()
     subject_prompt = subject_prompt_raw.format(
         **{
             "pain_point": state["request"].pain_point,
@@ -207,7 +207,7 @@ async def write_followup(state: State):
 # You will only reply with an email body.
 #     """
     request = state["request"]
-    sys_prompt_raw = open("src/api/v2/prompts/personality_sys.txt", encoding="utf8").read()
+    sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
@@ -226,7 +226,7 @@ async def write_followup(state: State):
         if x.type == "followup":
             follow_up_number = x.order 
             
-            prompt_template = open("src/api/v2/prompts/write_followup.txt").read().format(
+            prompt_template = open("src/api/v2/agents/write_email/prompts/write_followup.txt").read().format(
                 initial_email=initial_email,
                 follow_up_number=follow_up_number,
                 follow_up_content="\nNew follow up:\n".join(follow_up_content)
