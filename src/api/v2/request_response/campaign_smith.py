@@ -3,7 +3,7 @@ from typing import List,Optional,Literal
 
 class CampaignSmithRequest(BaseModel):
     prompt:str
-    thread_id:Optional[str]
+    thread_id:str
 
 class Organization(BaseModel):
     name:str

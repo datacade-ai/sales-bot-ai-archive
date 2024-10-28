@@ -5,6 +5,7 @@ from langgraph.prebuilt import ToolNode
 from api.v2.agents.campaign_smith.tools.get_organization import get_organization,get_organization_keywords,research_assistant
 from api.v2.request_response.campaign_smith import CampaignSmithRequest, CampaignSmithResponse
 from api.v2.checkpoint_saver import CheckpointSaver
+from db_models.check_points import CheckPointModel
 
 class CampaignState(MessagesState):
   last_response:CampaignSmithResponse
@@ -44,15 +45,24 @@ async def get_graph():
   return graph
 
 async def campaign_smith(request:CampaignSmithRequest):
-    system_prompt = open("REDACTED.txt","r").read()
-
-    messages = [
-        SystemMessage(content=system_prompt),
-        HumanMessage(content=request.prompt)
-    ]
-
     graph = await get_graph()
+    if  existing_checkpoint := await CheckPointModel.find_one({"checkpoint_ns":"campaign_smith","thread_id":request.thread_id}):
+      messages = [
+        HumanMessage(content=request.prompt),
+      ]
+      response = await graph.ainvoke({
+        "messages":messages
+      },config={"configurable": {"thread_id": request.thread_id,"checkpoint_ns":"campaign_smith"}})
+      return response
+    else:
+      system_prompt = open("REDACTED.txt","r").read()
 
-    return await graph.ainvoke({
-      "messages":messages
-    },config={"configurable": {"thread_id": "saboor","checkpoint_ns":"campaign_smith"}})
+      messages = [
+          SystemMessage(content=system_prompt),
+          HumanMessage(content=request.prompt)
+      ]
+      response = await graph.ainvoke({
+        "messages":messages
+      },config={"configurable": {"thread_id": request.thread_id,"checkpoint_ns":"campaign_smith"}})
+
+    return response

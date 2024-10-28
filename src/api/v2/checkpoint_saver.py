@@ -156,7 +156,7 @@ class CheckpointSaver(BaseCheckpointSaver):
         try:
             type_, serialized_checkpoint = self.serde.dumps_typed(checkpoint)
             metadata_data = self.serde.dumps(metadata)
-            
+            print(f"checkpoint name space {config['configurable']}")
             # Use update_one with upsert=True instead of separate find/insert logic
             await self.collection.update_one(
                 {
