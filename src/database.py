@@ -6,7 +6,7 @@ from db_models.campaign_document import CampaignDocument
 from db_models.email_document import EmailDocument
 from db_models.whitelist_document import WhitelistDocument
 from db_models.check_points import CheckPointModel
-
+from db_models.campaign_smith_history import CampaignSmithHistory
 from typing import Optional
 
 import sys
@@ -18,7 +18,8 @@ models = [
     CampaignDocument,
     EmailDocument,
     WhitelistDocument,
-    CheckPointModel
+    CheckPointModel,
+    CampaignSmithHistory
 ]
 
 client: Optional[AsyncIOMotorClient] = None

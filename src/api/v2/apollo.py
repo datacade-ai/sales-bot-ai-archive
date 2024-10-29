@@ -34,7 +34,11 @@ class ApolloAPI():
             page=params.page,
             page_size=10
         )
-        return await self.post(url,request_body.model_dump())
+        response = await self.post(url,request_body.model_dump())
+        org = response["organizations"]
+        accounts = response["accounts"]
+        response["organizations"] = org + accounts
+        return response
     
     async def bulk_enrich_organizations(self,domains:List[str]):
         url = "https://example.invalid"

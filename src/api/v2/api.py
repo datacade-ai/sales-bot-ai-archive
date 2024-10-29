@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from api.v2.agents.research.graph import research_assistant
+from api.v2.email_response_classification import classify_email
 from api.v2.request_response.campaign_smith import CampaignSmithRequest, CampaignSmithResponse
 from api.v2.request_response.research import ResearchRequest, ResearchResponse
 from .request_response.write_email import WriteEmailsRequest
@@ -8,7 +9,7 @@ from .agents.write_email.write_email import write_email
 from .request_response.signup_info import SignupInfoRequest
 from .signup_info import get_user_by_email
 from .agents.campaign_smith.graph import campaign_smith
-
+from .request_response.classify_email import ClassifyEmailRequest, ClassifyEmailResponse
 
 router = APIRouter()
 
@@ -34,4 +35,10 @@ async def question_endpoint(request: ResearchRequest) -> ResearchResponse:
 @router.post("/campaign_smith")
 async def campaign_smith_endpoint(request: CampaignSmithRequest) -> CampaignSmithResponse:
     response = await campaign_smith(request)
-    return CampaignSmithResponse.model_validate_json(response['messages'][-1].content)
+    return response['last_response']
+
+@router.post("/classify_email")
+async def classify_email_endpoint(request: ClassifyEmailRequest) -> ClassifyEmailResponse:
+    response = await classify_email(request.email)
+
+    return response
