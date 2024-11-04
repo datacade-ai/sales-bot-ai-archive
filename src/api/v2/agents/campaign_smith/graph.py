@@ -8,11 +8,19 @@ from api.v2.request_response.campaign_smith import CampaignSmithRequest, Campaig
 from api.v2.checkpoint_experiments.checkpoint_saver import CheckpointSaver
 from db_models.campaign_smith_history import CampaignSmithHistory
 from langchain_openai import ChatOpenAI
+from typing import Annotated, List
 
 campaign_tool_list = [get_organization,get_organization_keywords,research_assistant]
 
+def add_messages(left: List[CampaignSmithResponse], right: List[CampaignSmithResponse]) -> List[CampaignSmithResponse]:
+  if not isinstance(left, list):
+    left = [left]
+  if not isinstance(right, list):
+    right = [right]
+  return left + right
+
 class CampaignState(MessagesState):
-  last_response:CampaignSmithResponse
+  last_response:Annotated[List[CampaignSmithResponse], add_messages]
 
 async def model(state:CampaignState):
   global campaign_tool_list
@@ -37,7 +45,7 @@ async def structure_output(state:CampaignState):
   system_prompt = open("src/api/v2/agents/campaign_smith/prompts/structured_output.txt","r").read()
   anthropic = ChatOpenAI(model="gpt-4o-mini").with_structured_output(CampaignSmithResponse)
   response = await anthropic.ainvoke([SystemMessage(content=system_prompt),last_message])
-  return {"last_response":response}
+  return {"last_response":[response]}
 
 async def get_graph():
   global campaign_tool_list
@@ -58,27 +66,3 @@ async def get_graph():
   graph_builder.add_edge("structure_output",END)
   graph = graph_builder.compile()
   return graph
-
-async def campaign_smith(request:CampaignSmithRequest):
-    graph = await get_graph()
-    history_checker = StateManager(request.thread_id)
-    
-    if history := await history_checker.get_history():
-    
-      history["messages"].append(HumanMessage(content=request.prompt))
-      response = await graph.ainvoke(history)
-    
-      await history_checker.save_history(response)
-      return response
-    
-    else:
-      system_prompt = open("REDACTED.txt","r").read()
-      messages = [
-        SystemMessage(content=system_prompt),
-        HumanMessage(content=request.prompt)
-      ]
-    
-      response = await graph.ainvoke({"messages":messages})
-    
-      await history_checker.save_history(response)
-      return response

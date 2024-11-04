@@ -5,6 +5,7 @@ from pymongo.operations import IndexModel
 
 class CampaignSmithHistory(Document):
     thread_id:str
+    user_organization_id:int
     state:Any
 
     class Settings():
