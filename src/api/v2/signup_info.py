@@ -2,10 +2,10 @@ import aiohttp
 import json
 from .request_response.signup_info import SignupInfoRequest
 import os
-from .apollo import ApolloAPI
+from .lead_databases.apollo.apollo import ApolloImplementation
 
 async def get_user_by_email(email:SignupInfoRequest):
-    apollo = ApolloAPI()
+    apollo = ApolloImplementation()
     person = await apollo.find_lead_by_email(email.email)
     
     person_info = {

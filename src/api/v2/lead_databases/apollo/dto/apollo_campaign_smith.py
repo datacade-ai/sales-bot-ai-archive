@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import List
+from typing import List,Optional
 
 class ApolloOrganizationSearchRequestBody(BaseModel):
   organization_num_employees_ranges:List[str]
@@ -12,7 +12,7 @@ class EmployeeRange(BaseModel):
   minimum:int
   maximum:int
 
-class ApolloOrganizationSearchParams(BaseModel):
+class ApolloOrganizationSearchParamsCampaignSmith(BaseModel):
   keywords:List[str]
   employee_range:List[EmployeeRange]
   locations:List[str]

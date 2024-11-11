@@ -1,0 +1,55 @@
+import os
+from .dto.apollo_params import (
+    ApolloOrganizationSearchParams, 
+    ApolloOrganizationEnrichmentParams,
+    ApolloPeopleSearchParams,
+    ApolloPersonEnrichmentParams,
+    ApolloBulkPersonEnrichmentParams,
+    ApolloBulkOrganizationEnrichmentParams
+)
+import aiohttp
+
+class ApolloAPI():
+    def __init__(self):
+        self.api_key = os.environ["APOLLO_API_KEY"]
+        self.headers = {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-cache",
+            "X-Api-Key": self.api_key
+        }
+
+    async def organization_search(self,params:ApolloOrganizationSearchParams):
+        url = "https://example.invalid"
+        response = await self.post(url,params.model_dump())
+        return response
+
+    async def organization_enrichment(self,params:ApolloOrganizationEnrichmentParams):
+        url = "https://example.invalid"
+        response = await self.post(url,params.model_dump())
+        return response
+    
+    async def bulk_organization_enrichment(self,params:ApolloBulkOrganizationEnrichmentParams):
+        url = "https://example.invalid"
+        response = await self.post(url,params.model_dump())
+        return response
+    
+    async def people_search(self,params:ApolloPeopleSearchParams):
+        url = "https://example.invalid"
+        response = await self.post(url,params.model_dump())
+        t = response["people"] + response["contacts"]
+        return response
+    
+    async def people_enrichment(self,params:ApolloPersonEnrichmentParams):
+        url = "https://example.invalid"
+        response = await self.post(url,params.model_dump())
+        return response
+    
+    async def bulk_people_enrichment(self,params:ApolloBulkPersonEnrichmentParams):
+        url = "https://example.invalid"
+        response = await self.post(url,params.model_dump())
+        return response
+    
+    async def post(self,url:str,data:dict):
+        async with aiohttp.ClientSession() as session:
+            async with session.post(url, headers=self.headers, json=data) as response:
+                return await response.json()

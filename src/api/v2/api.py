@@ -13,6 +13,10 @@ from .request_response.signup_info import SignupInfoRequest
 from .signup_info import get_user_by_email
 from .agents.campaign_smith.views import get_full_thread, initiate_conversation,continue_conversation
 from .request_response.classify_email import ClassifyEmailRequest, ClassifyEmailResponse
+from .agents.lead_search.graph import get_leads
+from .request_response.find_leads import FindLeadsRequest, FindLeadsResponse
+from fastapi import BackgroundTasks
+
 
 router = APIRouter()
 
@@ -54,3 +58,8 @@ async def campaign_smith_continue_endpoint(request: ContinueConversationRequest)
 async def campaign_smith_get_full_thread_endpoint(request: GetFullThreadRequest) -> GetFullThreadResponse:
     response = await get_full_thread(request)
     return response
+
+@router.post("/find-leads")
+async def find_leads_endpoint(request:FindLeadsRequest,background_tasks:BackgroundTasks):
+    background_tasks.add_task(get_leads,request)
+    return {"message":"Success"}
