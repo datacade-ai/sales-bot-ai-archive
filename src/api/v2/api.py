@@ -36,8 +36,8 @@ async def signup_info_endpoint(request: SignupInfoRequest):
 
 @router.post("/question")
 async def question_endpoint(request: ResearchRequest) -> ResearchResponse:
-    response = await research_assistant(request.question)
-    return {"answer": response}
+    response = await research_assistant(request.question,request.context)
+    return response
 
 @router.post("/classify_email")
 async def classify_email_endpoint(request: ClassifyEmailRequest) -> ClassifyEmailResponse:

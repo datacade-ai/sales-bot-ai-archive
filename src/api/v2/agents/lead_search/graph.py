@@ -121,7 +121,7 @@ async def lead_classification(state:LeadSearchState):
     logger.info("Classifying leads")
     system_prompt = open("src/api/v2/agents/lead_search/prompts/persona_classifying.txt","r").read()
     classified_leads = []
-    agent = ChatOpenAI(model="REDACTED", temperature=0).with_structured_output(ClassifyingResponse)
+    agent = ChatOpenAI(model="gpt-4o", temperature=0).with_structured_output(ClassifyingResponse)
     
     for organization in state["enriched_organizations"]:
         leads = list(filter(lambda x:x.recipient_company.id == organization.id,state["selected_leads"]))
@@ -131,8 +131,12 @@ async def lead_classification(state:LeadSearchState):
             lead_info = f"Lead ID: {lead.id} \nTitle: {lead.title},\nEmployment History: {lead.lead_employment_history}"
             prompt_raw += f"{lead_info}\n"
         
-        human_message = HumanMessage(content=system_prompt.format(personas=state["personas"],leads=prompt_raw))
+        persona_prompt = ""
+        for persona in state["personas"]:
+            persona_prompt += f"Persona ID: {persona.id}\nPersona Job Titles: {persona.job_titles}\nPersona Seniorities: {persona.seniority}\n"
 
+        human_message = HumanMessage(content=system_prompt.format(personas=persona_prompt,leads=prompt_raw))
+        print(human_message)
         try:
             response:ClassifyingResponse = await agent.ainvoke([human_message])
             
@@ -161,7 +165,7 @@ async def enrich_leads(state:LeadSearchState):
 async def prospeo_verification(state:LeadSearchState):
     logger.info("Verifying leads with prospeo")
     for lead in state["classified_leads"]:
-        
+        await asyncio.sleep(3)
         verified = list(filter(lambda x:x.is_verified,state["classified_leads"]))
         if len(verified) >= state["target"]:
             logger.info(f"Found {len(verified)} verified leads, stopping verification")
@@ -182,6 +186,7 @@ async def prospeo_verification(state:LeadSearchState):
 async def bounceban_verification(state:LeadSearchState):
     logger.info("Verifying leads with bounceban")
     for lead in state["classified_leads"]:
+        await asyncio.sleep(4)
         verified = list(filter(lambda x:x.is_verified,state["classified_leads"]))
         if len(verified) >= state["target"]:
             logger.info(f"Found {len(verified)} verified leads, stopping verification")
@@ -276,4 +281,10 @@ async def get_leads(request:FindLeadsRequest):
         "verified_leads":[],
         "context":request.context
     })
+    campaign_id = request.context["campaignId"]
+    save_email_data_url = f"{NEST_API_BASE}/campaigns.ai/finishedProcessing?campaignId={campaign_id}"
+    asyncio.sleep(10)
+    async with aiohttp.ClientSession() as session:
+        async with session.get(save_email_data_url) as response:
+            await response.text()
     
