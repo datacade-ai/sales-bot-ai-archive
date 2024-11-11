@@ -136,7 +136,7 @@ async def lead_classification(state:LeadSearchState):
             persona_prompt += f"Persona ID: {persona.id}\nPersona Job Titles: {persona.job_titles}\nPersona Seniorities: {persona.seniority}\n"
 
         human_message = HumanMessage(content=system_prompt.format(personas=persona_prompt,leads=prompt_raw))
-        print(human_message)
+
         try:
             response:ClassifyingResponse = await agent.ainvoke([human_message])
             
