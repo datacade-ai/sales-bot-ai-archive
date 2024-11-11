@@ -35,13 +35,11 @@ def build_graph():
     graph_builder = StateGraph(State)
 
     graph_builder.add_node("write_body", write_body)
-    graph_builder.add_node("rewrite_with_instructions", rewrite_body_with_instructions)
     graph_builder.add_node("write_subject", write_subject)
     graph_builder.add_node("write_followup", write_followup)
 
     graph_builder.add_edge(START, "write_body")
-    graph_builder.add_edge("write_body", "rewrite_with_instructions")
-    graph_builder.add_edge("rewrite_with_instructions", "write_subject")
+    graph_builder.add_edge("write_body", "write_subject")
     graph_builder.add_edge("write_subject", "write_followup")
     graph_builder.add_edge("write_followup", END)
 
@@ -54,9 +52,10 @@ async def write_body(state: State):
         model="REDACTED",
         temperature=0.7
     )
-
+    instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "email")
+    print(instruction.instruction)
     request = state["request"]
-    prompt_raw = open("src/api/v2/agents/write_email/prompts/write_email.txt").read()
+    prompt_raw = open("src/api/v2/agents/write_email/prompts/write_email_test.txt").read()
     prompt = prompt_raw.format(**{
         "organization_name": request.organization_name,
         "recipient_employee_name": request.recipient_employee_name,
@@ -68,7 +67,7 @@ async def write_body(state: State):
         "key_feature": request.key_feature,
         "proof_point": request.proof_point,
         "research": request.research,
-
+        "instruction": instruction.instruction
     })
 
 
@@ -89,43 +88,6 @@ async def write_body(state: State):
 
     response = await openai_agent.ainvoke(state["messages"])
     state["messages"].append(response)
-
-
-    return {"messages": state["messages"]}
-
-async def rewrite_body_with_instructions(state: State):
-    openai_agent = ChatAnthropic(
-        model="REDACTED",
-        temperature=0.7
-    )
-
-    instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "email")
-    
-    if not instruction or instruction.instruction == "":
-        logger.info("skipped rewriting the email with instructions")
-        email = Email(
-            type="email",
-            order=0,
-            body=state["messages"][-1].content,
-            subject=None
-        )
-        state["emails"].append(email)
-        return {"messages": state["messages"], "emails": state["emails"]}
-
-    logger.info("Rewriting the email with instructions")
-    rewrite_prompt = HumanMessage(content=f"""
-    Now rewrite the email with the following instructions.
-    Do not use any information other than than what is already given in the last email.
-    <instructions>
-    {instruction.instruction}
-    </instructions>
-    """)
-
-    state["messages"].append(rewrite_prompt)
-
-    response = await openai_agent.ainvoke(state["messages"])
-    state["messages"].append(response)
-
     email = Email(
         type="email",
         order=0,
@@ -133,16 +95,60 @@ async def rewrite_body_with_instructions(state: State):
         subject=None
     )
     state["emails"].append(email)
-    return {"messages": state["messages"], "emails": state["emails"]}
+
+    return {"messages": state["messages"]}
+
+# async def rewrite_body_with_instructions(state: State):
+#     openai_agent = ChatAnthropic(
+#         model="REDACTED",
+#         temperature=0.7
+#     )
+
+#     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "email")
+    
+#     if not instruction or instruction.instruction == "":
+#         logger.info("skipped rewriting the email with instructions")
+#         email = Email(
+#             type="email",
+#             order=0,
+#             body=state["messages"][-1].content,
+#             subject=None
+#         )
+#         state["emails"].append(email)
+#         return {"messages": state["messages"], "emails": state["emails"]}
+
+#     logger.info("Rewriting the email with instructions")
+#     rewrite_prompt = HumanMessage(content=f"""
+#     Now rewrite the email with the following instructions.
+#     Do not use any information other than than what is already given in the last email.
+#     <instructions>
+#     {instruction.instruction}
+#     </instructions>
+#     """)
+
+#     state["messages"].append(rewrite_prompt)
+
+#     response = await openai_agent.ainvoke(state["messages"])
+#     state["messages"].append(response)
+
+#     email = Email(
+#         type="email",
+#         order=0,
+#         body=response.content,
+#         subject=None
+#     )
+#     state["emails"].append(email)
+#     return {"messages": state["messages"], "emails": state["emails"]}
 
 async def write_subject(state: State):
     openai_agent = ChatAnthropic(
         model="REDACTED",
         temperature=0.7
     )
+    instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "subject")
 
     request = state["request"]
-    sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
+    sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/write_subject_sys.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
@@ -161,7 +167,8 @@ async def write_subject(state: State):
     subject_prompt = subject_prompt_raw.format(
         **{
             "pain_point": state["request"].pain_point,
-            "recipient_employee_first_name": state["request"].recipient_employee_name.split(" ")[0]
+            "recipient_employee_first_name": state["request"].recipient_employee_name.split(" ")[0],
+            "instructions": instruction.instruction
         }
     )
     subject_prompt_obj = HumanMessage(content=subject_prompt)
@@ -169,21 +176,6 @@ async def write_subject(state: State):
     
     response = await openai_agent.ainvoke(subject_prompts)
     subject_prompts.append(response)
-
-    instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "subject")
-
-    if instruction and instruction.instruction != "":
-        logger.info("Rewriting the subject with instructions")
-        instruction_prompt = HumanMessage(content=f"""
-        rewrite the statement with the following instructions. 
-        <instructions>
-        {instruction.instruction}
-        </instructions>
-        """)
-
-        subject_prompts.append(instruction_prompt)
-        response = await openai_agent.ainvoke(subject_prompts)
-        subject_prompts.append(response)
 
     state["emails"][0]["subject"] = response.content
     return {"emails": state["emails"]}

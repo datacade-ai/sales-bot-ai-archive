@@ -7,15 +7,15 @@ load_dotenv()
 # OpenAI
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# MongoDB
+# MongoDBpy
 MONGO_DBNAME = os.getenv("MONGO_DBNAME")
 MONGO_USERNAME = os.getenv("MONGO_USERNAME")
 MONGO_PASSWORD = os.getenv("MONGO_PASSWORD")
 MONGO_HOST = os.getenv("MONGO_HOST")
 
 # Encode username and password to handle special characters
-encoded_username = urllib.parse.quote_plus(MONGO_USERNAME)
-encoded_password = urllib.parse.quote_plus(MONGO_PASSWORD)
+encoded_username = urllib.parse.quote_plus(MONGO_USERNAME) if MONGO_USERNAME else ""
+encoded_password = urllib.parse.quote_plus(MONGO_PASSWORD) if MONGO_PASSWORD else ""
 
 MONGO_CONNECTION_STRING = f"https://example.invalid{encoded_username}:{encoded_password}@{MONGO_HOST}/{MONGO_DBNAME}?retryWrites=true&w=majority"
 
@@ -46,5 +46,3 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 
 # Langchain
 LANGCHAIN_API_KEY = os.getenv("LANGCHAIN_API_KEY")
-
-
