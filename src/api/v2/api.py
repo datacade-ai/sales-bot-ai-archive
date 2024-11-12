@@ -63,6 +63,7 @@ async def campaign_smith_get_full_thread_endpoint(request: GetFullThreadRequest)
 
 @router.post("/find-leads")
 async def find_leads_endpoint(request:FindLeadsRequest,background_tasks:BackgroundTasks):
+    print(request.model_dump_json(indent=4))
     background_tasks.add_task(get_leads,request)
     return {"message":"Success"}
 

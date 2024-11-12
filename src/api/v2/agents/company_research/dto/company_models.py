@@ -81,7 +81,7 @@ class CompanyInfo(BaseModel):
 class CompanyResearchInput(BaseModel):
     company_name: str
     company_description: str
-    company_domain: str
+    company_domain: Optional[str]
 
     lead_name: str
     lead_title: str

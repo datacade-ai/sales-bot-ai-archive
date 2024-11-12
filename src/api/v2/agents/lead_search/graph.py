@@ -271,12 +271,17 @@ graph_builder.add_conditional_edges("clean_state",is_completed,{
 graph = graph_builder.compile()
 
 async def get_leads(request:FindLeadsRequest):
+    logger.info(request.model_dump_json(indent=4))
     collection = await get_collection("lead_find_state")
     # Search for existing state using all context items
     state = await collection.find_one({"context": request.context})
     
-    # Initialize current_page based on existing state or default to 1
-    current_page = state["current_page"] if state else 1
+    if state:
+        logger.info(f"Found existing context, resuming from page {state['current_page']}")
+        current_page = state["current_page"]
+    else:
+        logger.info(f"No existing context found, starting from page 1")
+        current_page = 1
     
     response = await graph.ainvoke({
         "target":request.number_of_leads,
