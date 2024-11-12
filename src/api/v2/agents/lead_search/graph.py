@@ -16,6 +16,7 @@ from src.logging import get_logger
 import math
 from src.variables import NEST_API_BASE
 import aiohttp
+from database import get_collection
 
 logger = get_logger()
 
@@ -90,17 +91,20 @@ async def process_organizations(state:LeadSearchState):
         if organization.employees > 100 and organization.employees < 3000:
             params = ApolloPeopleSearchParams(
                 organization_ids=[organization.id],
-                person_seniorities=seniorities
+                person_seniorities=seniorities,
+                per_page=10
             )
         elif organization.employees > 3000:
             params = ApolloPeopleSearchParams(
                 organization_ids=[organization.id],
                 person_seniorities=seniorities,
-                person_titles=job_titles
+                person_titles=job_titles,
+                per_page=10
             )
         else:
             params = ApolloPeopleSearchParams(
-                organization_ids=[organization.id]
+                organization_ids=[organization.id],
+                per_page=10
             )
         people = await apollo.get_people_for_organization(params)
         for person in people:
@@ -267,7 +271,13 @@ graph_builder.add_conditional_edges("clean_state",is_completed,{
 graph = graph_builder.compile()
 
 async def get_leads(request:FindLeadsRequest):
-    print(request.context)
+    collection = await get_collection("lead_find_state")
+    # Search for existing state using all context items
+    state = await collection.find_one({"context": request.context})
+    
+    # Initialize current_page based on existing state or default to 1
+    current_page = state["current_page"] if state else 1
+    
     response = await graph.ainvoke({
         "target":request.number_of_leads,
         "whitelist_domains":request.whitelist_domains,
@@ -277,10 +287,22 @@ async def get_leads(request:FindLeadsRequest):
         "personas":request.personas,
         "locations":request.locations,
         "employee_range":request.employee_range,
-        "current_page":1,
+        "current_page":current_page,
         "verified_leads":[],
         "context":request.context
     })
+    
+    await collection.update_one(
+        {"context": request.context},  # Filter by context
+        {
+            "$set": {
+                "context": request.context,
+                "current_page": response["current_page"]
+            }
+        },
+        upsert=True
+    )
+    
     campaign_id = request.context["campaignId"]
     save_email_data_url = f"{NEST_API_BASE}/campaigns.ai/finishedProcessing?campaignId={campaign_id}"
     asyncio.sleep(10)

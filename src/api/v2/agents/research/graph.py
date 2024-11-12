@@ -31,7 +31,6 @@ async def generate_search_queries(state:ResearchState):
   human_prompt = HumanMessage(content=f"Question: {question}\nContext: {context}")
 
   response = await agent.ainvoke([sys_prompt,human_prompt])
-  print("queries: ",response)
   return {"queries":response}
 
 async def search(state:ResearchState):

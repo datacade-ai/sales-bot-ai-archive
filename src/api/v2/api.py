@@ -4,7 +4,8 @@ from api.v2.agents.campaign_smith.dto.continue_conversation import ContinueConve
 from api.v2.agents.campaign_smith.dto.get_full_response import GetFullThreadRequest, GetFullThreadResponse
 from api.v2.agents.campaign_smith.dto.initiate_conversation import InitiateConversationRequest, InitiateConversationResponse
 from api.v2.agents.company_research.dto.company_models import CompanyResearchInput
-from api.v2.agents.company_research.graph import company_research
+from api.v2.agents.company_research.graph import research_endpoint
+from api.v2.agents.company_research.main import company_research
 from api.v2.agents.research.graph import research_assistant
 from api.v2.email_response_classification import classify_email
 from api.v2.request_response.campaign_smith import CampaignSmithRequest, CampaignSmithResponse
@@ -68,6 +69,6 @@ async def find_leads_endpoint(request:FindLeadsRequest,background_tasks:Backgrou
 
 @router.post("/company-research")
 async def company_research_endpoint(request: CompanyResearchInput):
-    response = await company_research(request)
+    response = await research_endpoint(request)
     return response
 

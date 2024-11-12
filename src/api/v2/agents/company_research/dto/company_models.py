@@ -79,6 +79,13 @@ class CompanyInfo(BaseModel):
     key_customers: List[Customer] 
 
 class CompanyResearchInput(BaseModel):
-    product: str
-    description: str
+    company_name: str
+    company_description: str
+    company_domain: str
+
+    lead_name: str
+    lead_title: str
     
+    product_name: str
+    product_description: str
+    key_features: List[str]

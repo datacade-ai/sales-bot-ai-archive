@@ -8,6 +8,9 @@ from .dto.apollo_params import (
     ApolloBulkOrganizationEnrichmentParams
 )
 import aiohttp
+from src.logging import get_logger
+
+logger = get_logger()
 
 class ApolloAPI():
     def __init__(self):
@@ -50,6 +53,12 @@ class ApolloAPI():
         return response
     
     async def post(self,url:str,data:dict):
-        async with aiohttp.ClientSession() as session:
-            async with session.post(url, headers=self.headers, json=data) as response:
-                return await response.json()
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(url, headers=self.headers, json=data) as response:
+                    apollo_response = await response.json()
+                    return apollo_response
+        except Exception as e:
+            logger.error(f"Error in Apollo API: {e}")
+            logger.error(await response.text())
+            raise Exception(str(e))

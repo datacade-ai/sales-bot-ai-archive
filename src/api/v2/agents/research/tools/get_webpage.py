@@ -3,13 +3,14 @@ from langchain_community.document_loaders import SpiderLoader
 from langchain_core.messages import SystemMessage,HumanMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel,Field
+import re
 
 class Input(BaseModel):
   url: str = Field(description="The URL of the webpage to fetch")
   question: str = Field(description="The question that we are trying to answer")
 
 def get_config(url:str) -> dict:
-  if url.startswith("https://example.invalid"):
+  if bool(re.search(r'linkedin\.com|linkedin\.[a-z]{2,3}', url.lower())):
     return {
             "limit": 1,
             "return_format": "markdown",
@@ -26,6 +27,9 @@ def get_config(url:str) -> dict:
     return {
         "return_format": "markdown",
         "metadata": True,
+        "request": "smart_mode",
+        "depth": 1,
+        "limit": 1
       }
 
 
@@ -61,7 +65,7 @@ async def get_webpage(input:Input) -> str:
     if url.startswith("https://example.invalid"):
       print("Linkedin Answer:")
       print("url: ", url)
-      print(answer.content)
+
     
     return answer.content
   except Exception as e:
