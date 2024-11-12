@@ -9,6 +9,9 @@ from langchain_core.messages import HumanMessage
 import asyncio
 import aiohttp
 from variables import NEST_API_BASE
+from src.logging import get_logger
+
+logger = get_logger()
 
 class CompanyResearchState(TypedDict):
     company_name: str
@@ -77,6 +80,7 @@ graph_builder.add_edge("research",END)
 graph = graph_builder.compile()
 
 async def research_endpoint(company_data: CompanyResearchInput):
+    logger.info(f"Researching {company_data}")
     result = await graph.ainvoke({
         "company_name": company_data.company_name,
         "company_description": company_data.company_description,
