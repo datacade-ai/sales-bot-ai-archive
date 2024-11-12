@@ -7,6 +7,8 @@ from api.v2.request_response.research import ResearchResponse
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage
 import asyncio
+import aiohttp
+from variables import NEST_API_BASE
 
 class CompanyResearchState(TypedDict):
     company_name: str
@@ -87,4 +89,18 @@ async def research_endpoint(company_data: CompanyResearchInput):
         "research_results": [],
         "questions": None
     })
+
+    data = {
+        "context": company_data.context,
+        "researchData": {
+            "basic_info": [x.model_dump_json() for x in result["basic_info"]],
+            "research_results": [x.model_dump_json() for x in result["research_results"]],
+        }
+    }
+    save_email_data_url = f"{NEST_API_BASE}/leads/research"
+    await asyncio.sleep(10)
+    async with aiohttp.ClientSession() as session:
+        async with session.post(save_email_data_url,json=data) as response:
+            await response.text()
+
     return result

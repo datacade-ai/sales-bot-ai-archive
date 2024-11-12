@@ -41,7 +41,7 @@ async def search(state:ResearchState):
           url = "https://example.invalid"
           payload = json.dumps({
               "q": query,
-
+              "num":4
           })
           headers = {
               'X-API-KEY': os.environ.get("SERPER_API_KEY"),

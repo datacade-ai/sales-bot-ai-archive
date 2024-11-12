@@ -89,3 +89,5 @@ class CompanyResearchInput(BaseModel):
     product_name: str
     product_description: str
     key_features: List[str]
+
+    context:dict
