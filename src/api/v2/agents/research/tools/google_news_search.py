@@ -14,7 +14,8 @@ async def google_news(query):
     async with aiohttp.ClientSession() as session:
         url = "https://example.invalid"
         payload = json.dumps({
-            "q": query
+            "q": query,
+            "num": 1
         })
         headers = {
             'X-API-KEY': os.environ.get("SERPER_API_KEY"),

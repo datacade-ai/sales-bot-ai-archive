@@ -8,6 +8,7 @@ import re
 class Input(BaseModel):
   url: str = Field(description="The URL of the webpage to fetch")
   question: str = Field(description="The question that we are trying to answer")
+  #context: str = Field(description="The context of the question")
 
 def get_config(url:str) -> dict:
   if bool(re.search(r'linkedin\.com|linkedin\.[a-z]{2,3}', url.lower())):
@@ -39,11 +40,14 @@ async def get_webpage(input:Input) -> str:
   """
   url = input.url
   question = input.question
+  #context = input.context
 
   print("fetching url: ", url)
 
   try:
-    agent = ChatOpenAI(model="gpt-4o",temperature=0)
+    agent = ChatOpenAI(model="gpt-4o-mini",temperature=0)
+    #ChatGoogleGenerativeAI(model="gemini-1.5-flash-8b",temperature=0) #gemini-1.5-flash-8b
+
     loader = SpiderLoader(
       url=url,
       mode="scrape",
@@ -55,6 +59,7 @@ async def get_webpage(input:Input) -> str:
     
     prompt_raw = open("src/api/v2/agents/research/prompts/websearch_tool.txt","r").read()
     prompt = SystemMessage(content=prompt_raw)
+    
     human_prompt = HumanMessage(content=f"""
       Question: {question}
       Metadata and page content: {data}
@@ -62,11 +67,7 @@ async def get_webpage(input:Input) -> str:
     
     answer = await agent.ainvoke([prompt,human_prompt])
 
-    if url.startswith("https://example.invalid"):
-      print("Linkedin Answer:")
-      print("url: ", url)
-
-    
     return answer.content
+  
   except Exception as e:
     return f"Error fetching webpage: {str(e)}"

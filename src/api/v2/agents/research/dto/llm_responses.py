@@ -4,6 +4,7 @@ from typing import List
 class SearchQueries(BaseModel):
   queries:List[str] = Field(description="A list of search queries")
 
+
 class IsRelevant(BaseModel):
   is_relevant:bool = Field(description="True if the source is relevant, False otherwise")
   reason:str = Field(description="return empty string if the url is not relevant else return a reason")

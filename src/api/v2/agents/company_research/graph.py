@@ -10,6 +10,7 @@ import asyncio
 import aiohttp
 from variables import NEST_API_BASE
 from src.logging import get_logger
+import json
 
 logger = get_logger()
 
@@ -32,8 +33,8 @@ async def generate_basic_info(state: CompanyResearchState):
     context = state["company_description"]
 
     questions = {
-        "about": f"What is {company_name}'s business description and when was it founded?",
-        "specialties": f"What are {company_name}'s main products, services and expertise?",
+        "about": f"What does {company_name} do, its main products and services and when was it founded?",
+        #"specialties": f"What are {company_name}'s main products, services and expertise?",
         "competitors": f"Who are {company_name}'s main competitors?",
         "funding": f"What is {company_name}'s funding history and investors?",
         "news": f"What are the recent developments and news about {company_name}?",
@@ -49,28 +50,36 @@ async def generate_questions(state: CompanyResearchState):
     prompt = open("REDACTED.txt","r").read()
     prompt = prompt.format(
         company_name=state["company_name"],
-        company_description=state["company_description"],
+        #company_description=state["company_description"],
         product_name=state["product_name"],
         product_description=state["product_description"],
-        product_features="\n".join(state["key_features"]),
-        basic_info="\n".join([info.answer for info in state["basic_info"]])
+        product_features="\n".join(state["key_features"])
+        #basic_info="\n".join([info.answer for info in state["basic_info"]])
         )
-    llm = ChatOpenAI(model="gpt-4o",temperature=0).with_structured_output(Questions)
+    llm = ChatOpenAI(model="o1-preview",temperature=1)
     response = await llm.ainvoke([HumanMessage(content=prompt)])
-    for i, question in enumerate(response.questions, 1):
+    
+    # Parse the JSON string from the response content
+    questions_data = json.loads(response.content)
+    questions = Questions(questions=questions_data["questions"])
+    
+    # Print questions if needed
+    for i, question in enumerate(questions.questions, 1):
         print(f"{i}. {question}")
-    return {"questions": response}
+        
+    return {"questions": questions}  # Return the Questions model
 
-async def research_endpoint(state: CompanyResearchState):
+async def research_phase(state: CompanyResearchState):
+    # Convert basic_info to string context
     context = state["basic_info"]
-    tasks = [research_assistant(question,context) for question in state["questions"].questions]
+    tasks = [research_assistant(question, context) for question in state["questions"].questions]
     results = await asyncio.gather(*tasks)
     return {"research_results": results}
 
 graph_builder = StateGraph(CompanyResearchState)
 graph_builder.add_node("generate_basic_info",generate_basic_info)
 graph_builder.add_node("generate_questions",generate_questions)
-graph_builder.add_node("research",research_endpoint)
+graph_builder.add_node("research",research_phase)
 
 graph_builder.add_edge(START,"generate_basic_info")
 graph_builder.add_edge("generate_basic_info","generate_questions")
@@ -86,6 +95,7 @@ async def research_endpoint(company_data: CompanyResearchInput):
         "company_description": company_data.company_description,
         "product_name": company_data.product_name,
         "product_description": company_data.product_description,
+        "company_domain": company_data.company_domain,
         "key_features": company_data.key_features,
         "lead_name": company_data.lead_name,
         "lead_title": company_data.lead_title,
