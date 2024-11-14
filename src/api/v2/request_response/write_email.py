@@ -23,6 +23,7 @@ class WriteEmailsRequest(pydantic.BaseModel):
     recipient_employee_title: str
     recipient_company_name: str
     product_service_description: str
+    product_service_name: str
     product_service: str
     pain_point: str
     key_feature: str

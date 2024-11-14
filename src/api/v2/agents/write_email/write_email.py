@@ -57,7 +57,7 @@ async def write_body(state: State):
     request = state["request"]
     prompt_raw = open("src/api/v2/agents/write_email/prompts/write_email_test.txt").read()
     prompt = prompt_raw.format(**{
-        "organization_name": request.organization_name,
+        "product_service_name": request.product_service_name,
         "recipient_employee_name": request.recipient_employee_name,
         "recipient_employee_title": request.recipient_employee_title,
         "recipient_company_name": request.recipient_company_name,
