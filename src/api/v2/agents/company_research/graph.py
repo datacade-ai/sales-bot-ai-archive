@@ -36,7 +36,7 @@ async def generate_basic_info(state: CompanyResearchState):
         "about": f"What does {company_name} do, its main products and services and when was it founded?",
         #"specialties": f"What are {company_name}'s main products, services and expertise?",
         "competitors": f"Who are {company_name}'s main competitors?",
-        "funding": f"What is {company_name}'s funding history and investors?",
+        "funding": f"What is {company_name}'s funding history, investors?",
         "news": f"What are the recent developments and news about {company_name}?",
         "key_figures": f"Who are the key executives and leaders at {company_name}?",
         "customers": f"Who are {company_name}'s main customers and case studies?"
@@ -59,8 +59,61 @@ async def generate_questions(state: CompanyResearchState):
     llm = ChatOpenAI(model="o1-preview",temperature=1)
     response = await llm.ainvoke([HumanMessage(content=prompt)])
     
+    def parse_questions_safely(content):
+        try:
+            # Try to parse the JSON content
+            data = json.loads(content)
+            
+            # Check if the response has the expected structure
+            if isinstance(data, dict) and "questions" in data and isinstance(data["questions"], list):
+                return data
+            
+            # If response is a list directly, convert to expected format
+            if isinstance(data, list):
+                return {"questions": data}
+                
+            # If we get unexpected format, create default structure
+            print("Warning: Unexpected response format. Converting to standard format.")
+            if isinstance(data, dict):
+                # Extract any list values from the dict
+                for value in data.values():
+                    if isinstance(value, list):
+                        return {"questions": value}
+            
+            # If no valid questions found, return empty list
+            return {"questions": []}
+            
+        except json.JSONDecodeError as e:
+            print(f"Error parsing JSON response: {e}")
+            # If JSON parsing fails, try to extract questions using regex
+            try:
+                import re
+                # Look for text that appears to be questions
+                questions = re.findall(r'"([^"]*\?)"', content)
+                if questions:
+                    return {"questions": questions}
+            except Exception as regex_error:
+                print(f"Error extracting questions with regex: {regex_error}")
+            
+            return {"questions": []}
+        except Exception as e:
+            print(f"Unexpected error processing response: {e}")
+            return {"questions": []}
+
+    # Use the safe parser
+    #print(response.content)
+
+    try:
+        questions_data = parse_questions_safely(response.content)
+        if not questions_data["questions"]:
+            print("Warning: No valid questions found in response")
+    except Exception as e:
+        print(f"Error processing response: {e}")
+        questions_data = {"questions": []}
+
     # Parse the JSON string from the response content
     questions_data = json.loads(response.content)
+
     questions = Questions(questions=questions_data["questions"])
     
     # Print questions if needed
@@ -111,6 +164,7 @@ async def research_endpoint(company_data: CompanyResearchInput):
             "research_results": [x.model_dump_json() for x in result["research_results"]],
         }
     }
+    print("data: ", data)
     save_email_data_url = f"{NEST_API_BASE}/leads/research"
     await asyncio.sleep(10)
     async with aiohttp.ClientSession() as session:

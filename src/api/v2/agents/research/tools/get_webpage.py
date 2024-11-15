@@ -30,9 +30,13 @@ def get_config(url:str) -> dict:
         "metadata": True,
         "request": "smart_mode",
         "depth": 1,
-        "limit": 1
-      }
-
+        "limit": 1,
+        "anti_bot": True,
+        "stealth": True,
+        "fingerprint": True,
+        "proxy_mobile": True,
+        "proxy_enabled": True,
+    }
 
 async def get_webpage(input:Input) -> str:
   """
