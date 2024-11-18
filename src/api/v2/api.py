@@ -5,9 +5,11 @@ from api.v2.agents.campaign_smith.dto.get_full_response import GetFullThreadRequ
 from api.v2.agents.campaign_smith.dto.initiate_conversation import InitiateConversationRequest, InitiateConversationResponse
 from api.v2.agents.company_research.dto.company_models import CompanyResearchInput
 from api.v2.agents.company_research.graph import research_endpoint
+from api.v2.agents.lead_search.utils.find_email import email_finder
+from api.v2.agents.lead_search.utils.verify_email import email_verifier
 from api.v2.agents.research.graph import research_assistant
 from api.v2.email_response_classification import classify_email
-from api.v2.request_response.campaign_smith import CampaignSmithRequest, CampaignSmithResponse
+from api.v2.request_response.email_verification import EmailVerificationRequest, EmailVerificationResponse, VerifyEmailRequest
 from api.v2.request_response.research import ResearchRequest, ResearchResponse
 from .request_response.write_email import WriteEmailsRequest
 from .agents.write_email.write_email import write_email
@@ -16,7 +18,7 @@ from .signup_info import get_user_by_email
 from .agents.campaign_smith.views import get_full_thread, initiate_conversation,continue_conversation
 from .request_response.classify_email import ClassifyEmailRequest, ClassifyEmailResponse
 from .agents.lead_search.graph import get_leads
-from .request_response.find_leads import FindLeadsRequest, FindLeadsResponse
+from .request_response.find_leads import FindLeadsRequest
 from fastapi import BackgroundTasks
 
 
@@ -63,12 +65,22 @@ async def campaign_smith_get_full_thread_endpoint(request: GetFullThreadRequest)
 
 @router.post("/find-leads")
 async def find_leads_endpoint(request:FindLeadsRequest,background_tasks:BackgroundTasks):
-    print(request.model_dump_json(indent=4))
-    background_tasks.add_task(get_leads,request)
-    return {"message":"Success"}
+    # print(request.model_dump_json(indent=4))
+    response = await get_leads(request)
+    return response
+
+@router.post("/find-email")
+async def email_verification_endpoint(request: EmailVerificationRequest) -> EmailVerificationResponse:
+    response = await email_finder(request.first_name,request.last_name,request.domain)
+    return response
 
 @router.post("/company-research")
 async def company_research_endpoint(request: CompanyResearchInput,background_tasks:BackgroundTasks):
     background_tasks.add_task(research_endpoint,request)
     return {"message":"Success"}
+
+@router.post("/verify-email")
+async def verify_email_endpoint(request: VerifyEmailRequest):
+    response = await email_verifier(request.email)
+    return response
 

@@ -1,4 +1,5 @@
-from typing import TypedDict,List
+from typing import TypedDict,List,Dict
+from api.v2.agents.lead_search.utils.verify_email import email_verifier
 from api.v2.request_response.find_leads import FindLeadsRequest,EmployeeRange,Persona,FindLeadsResponse
 from langgraph.graph import StateGraph,START,END
 from api.v2.lead_databases.apollo.apollo import ApolloImplementation
@@ -10,8 +11,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel,Field
 from typing import Optional
 from langchain_core.messages import HumanMessage
-from api.v2.agents.lead_search.utils.prospeo import EmailVerificationInput,prospeo_finder
-from api.v2.agents.lead_search.utils.bounceban import bounce_ban_verification
+from api.v2.agents.lead_search.utils.find_email import FindEmailInput,email_finder
 from src.logging import get_logger
 import math
 from src.variables import NEST_API_BASE
@@ -25,6 +25,7 @@ class LeadSearchState(TypedDict):
     blacklist_domains:List[str]
     search_domains:List[str]
     enriched_organizations:List[RecipientCompany]
+    enriched_leads:List[Lead]
 
     # final answer
     selected_leads:List[Lead]
@@ -41,6 +42,7 @@ class LeadSearchState(TypedDict):
 
     # misc
     current_page:int
+    start_page:int
     target:int
     context:dict
 
@@ -51,10 +53,12 @@ async def initialize_state(state:LeadSearchState):
     whitelist = state["whitelist_domains"]
     target = math.ceil((state["target"]-len(state["verified_leads"]))/len(state["personas"]))
 
+    blacklist = state["blacklist_domains"]
+
     if len(whitelist) >= target:
         state["search_domains"] = whitelist[:target]
     elif len(whitelist) < target:
-        number_of_leads = target - len(whitelist)
+        number_of_leads = 10
         search_params = ApolloOrganizationSearchParams(
             q_organization_keyword_tags=state["keywords"],
             organization_num_employees_ranges=[f"{range.minimum},{range.maximum}" for range in state["employee_range"]],
@@ -63,8 +67,11 @@ async def initialize_state(state:LeadSearchState):
             page=state["current_page"]
         )
         organizations = await apollo.get_organization_domains(search_params)
-        state["search_domains"] = organizations + whitelist
+        filtered_organizations = [organization for organization in organizations if organization not in blacklist]
+        state["search_domains"] = filtered_organizations + whitelist
     logger.info(f"Searched {len(state['search_domains'])} domains")
+    
+    blacklist.extend(state["search_domains"])
     return {"search_domains":state["search_domains"], "whitelist_domains":whitelist}
 
 async def enrich_organization(state:LeadSearchState):
@@ -92,19 +99,22 @@ async def process_organizations(state:LeadSearchState):
             params = ApolloPeopleSearchParams(
                 organization_ids=[organization.id],
                 person_seniorities=seniorities,
-                per_page=10
+                contact_email_status=["verified"],
+                per_page=100
             )
         elif organization.employees > 3000:
             params = ApolloPeopleSearchParams(
                 organization_ids=[organization.id],
                 person_seniorities=seniorities,
                 person_titles=job_titles,
-                per_page=10
+                contact_email_status=["verified"],
+                per_page=100
             )
         else:
             params = ApolloPeopleSearchParams(
                 organization_ids=[organization.id],
-                per_page=10
+                per_page=100,
+                contact_email_status=["verified"],
             )
         people = await apollo.get_people_for_organization(params)
         for person in people:
@@ -129,6 +139,12 @@ async def lead_classification(state:LeadSearchState):
     
     for organization in state["enriched_organizations"]:
         leads = list(filter(lambda x:x.recipient_company.id == organization.id,state["selected_leads"]))
+        logger.info(f"Processing {len(leads)} leads for organization {organization.id}")
+        
+        if not leads:
+            logger.warning(f"No leads found for organization {organization.id}")
+            continue
+            
         prompt_raw = ""
         
         for lead in leads:
@@ -143,82 +159,107 @@ async def lead_classification(state:LeadSearchState):
 
         try:
             response:ClassifyingResponse = await agent.ainvoke([human_message])
+            logger.info(f"Classified {len(response.objects)} leads for organization {organization.id}")
             
+            # Add debug logging for each classification
             for obj in response.objects:
                 lead = next(filter(lambda x:x.id == obj.lead_id,state["selected_leads"]), None)
                 if lead:
-                    lead.persona_id = obj.persona_id
-                    classified_leads.append(lead)
+                    classified_lead = lead.model_copy(deep=True) 
+                    classified_lead.persona_id = obj.persona_id
+                    classified_leads.append(classified_lead)
                 else:
                     logger.error(f"Lead {obj.lead_id} not found")
         except Exception as e:
             logger.error(f"Error classifying leads for organization {organization.id}: {str(e)}")
             continue
 
-    state["classified_leads"] = classified_leads
+    # Add final debug logging
     logger.info(f"Classified {len(classified_leads)} leads")
+    
+    state["classified_leads"] = classified_leads
     return {"classified_leads":classified_leads}
 
 async def enrich_leads(state:LeadSearchState):
     logger.info("Enriching leads")
+    
     enriched_leads = await apollo.enrich_people(state["classified_leads"])
-    state["classified_leads"] = list(filter(lambda x:x.email != None, enriched_leads))
-    logger.info(f"Enriched {len(state['classified_leads'])} leads")
-    return {"classified_leads":state["classified_leads"]}
+    logger.info(f"Enriched {len(enriched_leads)} leads")
+    state["enriched_leads"] = enriched_leads
+    return {"enriched_leads":enriched_leads}
 
-async def prospeo_verification(state:LeadSearchState):
-    logger.info("Verifying leads with prospeo")
-    for lead in state["classified_leads"]:
-        await asyncio.sleep(3)
-        verified = list(filter(lambda x:x.is_verified,state["classified_leads"]))
-        if len(verified) >= state["target"]:
-            logger.info(f"Found {len(verified)} verified leads, stopping verification")
-            break
-        
-        if not lead.is_verified:
-            params = EmailVerificationInput(id=lead.id,domain=lead.recipient_company.domain,first_name=lead.first_name,last_name=lead.last_name)
-            result = await prospeo_finder(params)
-            lead = next(filter(lambda x:x.id == result.id,state["classified_leads"]))
-            lead.is_verified = result.status == "VALID"
-            if lead.is_verified:
-                lead.email = result.email
-                await send_data_to_backend(lead,state["context"])
-    verified_count = len([lead for lead in state['classified_leads'] if lead.is_verified])
-    logger.info(f"Verified {verified_count} leads using prospeo")
-    return {"classified_leads":state["classified_leads"]}
+async def verification(state:LeadSearchState):
+    logger.info("Verifying lead emails")
+    organization_keys = list(set([lead.recipient_company.id.strip() for lead in state["enriched_leads"]]))
+    verified_leads = state["verified_leads"]
 
-async def bounceban_verification(state:LeadSearchState):
-    logger.info("Verifying leads with bounceban")
-    for lead in state["classified_leads"]:
-        await asyncio.sleep(4)
-        verified = list(filter(lambda x:x.is_verified,state["classified_leads"]))
-        if len(verified) >= state["target"]:
-            logger.info(f"Found {len(verified)} verified leads, stopping verification")
-            break
-        if not lead.is_verified:
-            try:
-                result = await bounce_ban_verification(lead.email)
-                lead.is_verified = result["result"] == "deliverable" and result["score"] >= 97
-                lead.smtp_provider = result["smtp_provider"]
-                lead.mx_records = result["mx_records"]
-                await send_data_to_backend(lead,state["context"])
-            except Exception as e:
-                logger.error(f"Error verifying lead {lead.id}: {str(e)}")
-    verified_count = len([lead for lead in state['classified_leads'] if lead.is_verified])
-    logger.info(f"Verified {verified_count} leads using bounceban")
+    for organization_key in organization_keys:
+        organization = next(filter(lambda x:x.recipient_company.id.strip() == organization_key.strip(),state["enriched_leads"]), None)
+        if not organization:
+            continue
+            
+        for persona in state["personas"]:
+            if len(verified_leads) >= state["target"]:
+                break
 
-    return {"classified_leads":state["classified_leads"]}
+            leads = list(filter(
+                lambda x: (
+                    x.recipient_company.id.strip() == organization_key.strip() and 
+                    str(x.persona_id).strip() == str(persona.id).strip()
+                ), 
+                state["enriched_leads"]
+            ))
+            for lead in leads:
+                if lead.email != None:
+                    
+                    result = await email_verifier(lead.email)
+                    if result.status == "VALID":
+                        verified_lead = lead.model_copy(deep=True)
+                        verified_lead.is_verified = True
+                        verified_lead.email = result.email
+                        verified_lead.mx_records = result.info.get("mx_records",[])
+                        verified_lead.smtp_provider = result.info.get("smtp_provider",None)
+                        verified_leads.append(verified_lead)
+                        await send_data_to_backend(verified_lead, state["context"])
+                        break
+
+                    logger.info(f"Could not verify lead email {lead.email}, finding by name and domain")
+                    result = await email_finder(lead.first_name, lead.last_name, lead.recipient_company.domain)
+                    if result.status == "VALID":
+                        verified_lead = lead.model_copy(deep=True)
+                        verified_lead.is_verified = True
+                        verified_lead.email = result.email
+                        verified_lead.mx_records = result.info["mx_records"]
+                        verified_lead.smtp_provider = result.info["smtp_provider"]
+                        verified_leads.append(verified_lead)
+                        await send_data_to_backend(verified_lead, state["context"])
+                        break
+                else:
+                    logger.info(f"No email found for {lead.first_name} {lead.last_name} {lead.recipient_company.domain}")
+                    logger.info(f"finding by, {lead.first_name} {lead.last_name} {lead.recipient_company.domain}")
+
+                    result = await email_finder(lead.first_name, lead.last_name, lead.recipient_company.domain)
+                    if result.status == "VALID":
+                        verified_lead = lead.model_copy(deep=True)
+                        verified_lead.is_verified = True
+                        verified_lead.email = result.email
+                        verified_lead.mx_records = result.info["mx_records"]
+                        verified_lead.smtp_provider = result.info["smtp_provider"]
+                        verified_leads.append(verified_lead)
+                        await send_data_to_backend(verified_lead, state["context"])
+                        break
+
+    return {"verified_leads":verified_leads}
 
 def clean_state(state:LeadSearchState):
-    logger.info("Cleaning state")
-    state["verified_leads"].extend([lead for lead in state["classified_leads"] if lead.is_verified])
     return {
         "verified_leads":state["verified_leads"], 
         "current_page":state["current_page"]+1,
         "search_domains":[],
         "enriched_organizations":[],
         "selected_leads":[],
-        "classified_leads":[]
+        "classified_leads":[],
+        "enriched_leads":[]
         }
 
 async def send_data_to_backend(lead: Lead, context: dict):
@@ -238,40 +279,41 @@ async def send_data_to_backend(lead: Lead, context: dict):
         logger.error(f"Error sending data to backend: {str(e)}")
 
 def is_completed(state:LeadSearchState):
-    if len(state["verified_leads"]) >= state["target"] or state["current_page"] > 3:
+    if len(state["verified_leads"]) >= state["target"] or state["current_page"] > state["start_page"] + 3:
         return "completed"
     else:
         logger.info(f"Found {len(state['verified_leads'])} leads, still looking for {state['target'] - len(state['verified_leads'])} leads")
         return "not_completed"
 
-graph_builder = StateGraph(LeadSearchState)
+def get_graph():
 
-graph_builder.add_node("initialize_state",initialize_state)
-graph_builder.add_node("enrich_organization",enrich_organization)
-graph_builder.add_node("process_organizations",process_organizations)
-graph_builder.add_node("lead_classification",lead_classification)
-graph_builder.add_node("enrich_leads",enrich_leads)
-graph_builder.add_node("bounceban_verification",bounceban_verification)
-graph_builder.add_node("prospeo_verification",prospeo_verification)
-graph_builder.add_node("clean_state",clean_state)
+    graph_builder = StateGraph(LeadSearchState)
 
-graph_builder.add_edge(START,"initialize_state")
-graph_builder.add_edge("initialize_state","enrich_organization")
-graph_builder.add_edge("enrich_organization","process_organizations")
-graph_builder.add_edge("process_organizations","lead_classification")
-graph_builder.add_edge("lead_classification","enrich_leads")
-graph_builder.add_edge("enrich_leads","bounceban_verification")
-graph_builder.add_edge("bounceban_verification","prospeo_verification")
-graph_builder.add_edge("prospeo_verification","clean_state")
-graph_builder.add_conditional_edges("clean_state",is_completed,{
-    "completed":END,
-    "not_completed":"initialize_state"
-})
+    graph_builder.add_node("initialize_state",initialize_state)
+    graph_builder.add_node("enrich_organization",enrich_organization)
+    graph_builder.add_node("process_organizations",process_organizations)
+    graph_builder.add_node("lead_classification",lead_classification)
+    graph_builder.add_node("verification",verification)
+    graph_builder.add_node("clean_state",clean_state)
+    graph_builder.add_node("enrich_leads",enrich_leads)
+    
 
-graph = graph_builder.compile()
+    graph_builder.add_edge(START,"initialize_state")
+    graph_builder.add_edge("initialize_state","enrich_organization")
+    graph_builder.add_edge("enrich_organization","process_organizations")
+    graph_builder.add_edge("process_organizations","lead_classification")
+    graph_builder.add_edge("lead_classification","enrich_leads")
+    graph_builder.add_edge("enrich_leads","verification")
+    graph_builder.add_edge("verification","clean_state")
+    graph_builder.add_conditional_edges("clean_state",is_completed,{
+        "completed":END,
+        "not_completed":"initialize_state"
+    })
+
+    graph = graph_builder.compile()
+    return graph
 
 async def get_leads(request:FindLeadsRequest):
-    logger.info(request.model_dump_json(indent=4))
     collection = await get_collection("lead_find_state")
     # Search for existing state using all context items
     state = await collection.find_one({"context": request.context})
@@ -283,6 +325,7 @@ async def get_leads(request:FindLeadsRequest):
         logger.info(f"No existing context found, starting from page 1")
         current_page = 1
     
+    graph = get_graph()
     response = await graph.ainvoke({
         "target":request.number_of_leads,
         "whitelist_domains":request.whitelist_domains,
@@ -293,8 +336,10 @@ async def get_leads(request:FindLeadsRequest):
         "locations":request.locations,
         "employee_range":request.employee_range,
         "current_page":current_page,
+        "start_page":current_page,
         "verified_leads":[],
-        "context":request.context
+        "context":request.context,
+        "enriched_leads":[]
     })
     
     await collection.update_one(
@@ -308,10 +353,14 @@ async def get_leads(request:FindLeadsRequest):
         upsert=True
     )
     
-    campaign_id = request.context["campaignId"]
-    save_email_data_url = f"{NEST_API_BASE}/campaigns.ai/finishedProcessing?campaignId={campaign_id}"
-    asyncio.sleep(10)
-    async with aiohttp.ClientSession() as session:
-        async with session.get(save_email_data_url) as response:
-            await response.text()
+    try:
+        campaign_id = request.context["campaignId"]
+        save_email_data_url = f"{NEST_API_BASE}/campaigns.ai/finishedProcessing?campaignId={campaign_id}"
+        await asyncio.sleep(10)
+        async with aiohttp.ClientSession() as session:
+            async with session.get(save_email_data_url) as backend_response:
+                await backend_response.text()
+    except Exception as e:
+        logger.error(f"Error sending email data to backend: {str(e)}")
     
+    return response["verified_leads"]

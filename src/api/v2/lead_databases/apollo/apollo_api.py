@@ -1,4 +1,5 @@
 import os
+from typing import List
 from .dto.apollo_params import (
     ApolloOrganizationSearchParams, 
     ApolloOrganizationEnrichmentParams,
@@ -47,9 +48,9 @@ class ApolloAPI():
         response = await self.post(url,params.model_dump())
         return response
     
-    async def bulk_people_enrichment(self,params:ApolloBulkPersonEnrichmentParams):
+    async def bulk_people_enrichment(self,params:List[ApolloBulkPersonEnrichmentParams]):
         url = "https://example.invalid"
-        response = await self.post(url,params.model_dump())
+        response = await self.post(url,{"details":params})
         return response
     
     async def post(self,url:str,data:dict):

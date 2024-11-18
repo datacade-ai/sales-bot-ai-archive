@@ -7,7 +7,8 @@ from api.v2.lead_databases.apollo.dto.apollo_params import (
     ApolloPersonEnrichmentParams,
     ApolloOrganizationSearchParams,
     ApolloBulkOrganizationEnrichmentParams,
-    ApolloPeopleSearchParams
+    ApolloPeopleSearchParams,
+    ApolloBulkPersonEnrichmentParams
 )
 from api.v2.lead_databases.apollo.apollo_api import ApolloAPI
 from api.v2.lead_databases.apollo.dto.recipient_company import RecipientCompany
@@ -56,6 +57,7 @@ class ApolloImplementation():
     async def get_organization_domains(self,params:ApolloOrganizationSearchParams):
             try:
                 response = await self.apollo_api.organization_search(params)
+                print(response.get("pagination",{}))
                 org = response["organizations"]
                 accounts = response["accounts"]
                 organizations = org + accounts
@@ -143,14 +145,16 @@ class ApolloImplementation():
             raise
 
     async def enrich_people(self,leads:List[Lead]) -> List[Lead]:
-        try:
-            enriched_leads = []
-            for lead in leads:
-                params = ApolloPersonEnrichmentParams(id=lead.id)
-                response = await self.apollo_api.people_enrichment(params)
+        lead_chunks = [leads[i:i + 10] for i in range(0, len(leads), 10)]
+        enriched_leads = []
+        
+        for chunk in lead_chunks:
+            params = [ApolloBulkPersonEnrichmentParams(id=lead.id).model_dump() for lead in chunk]
+            response = await self.apollo_api.bulk_people_enrichment(params)
+            for lead in response["matches"]:
                 
                 employment_history = []
-                for instance in response["person"].get("employment_history", []):
+                for instance in lead.get("employment_history", []):
                     history = EmploymentInstance(
                         id=instance.get("organization_id", None),
                         organization_name=instance.get("organization_name", None),
@@ -160,16 +164,17 @@ class ApolloImplementation():
                     )
                     employment_history.append(history)
 
-                lead.email = response["person"].get("email", None)
-                lead.linkedin_url = response["person"].get("linkedin_url", None)
-                lead.twitter_url = response["person"].get("twitter_url", None)
-                lead.github_url = response["person"].get("github_url", None)
-                lead.facebook_url = response["person"].get("facebook_url", None)
-                lead.lead_employment_history = employment_history
-                enriched_leads.append(lead)
-            return enriched_leads
-        except Exception as e:
-            logger.error(f"Request Body: {params}")
-            logger.error(f"Response: {response}")
-            logger.error(f"Error in enrich_people: {e}")
-            raise
+                lead_obj:Lead = next(filter(lambda x:x.id == lead.get("id"),leads),None)
+                if not lead_obj:
+                    continue
+                
+                lead_obj = lead_obj.model_copy(deep=True)
+                lead_obj.email = lead.get("email", None)
+                lead_obj.linkedin_url = lead.get("linkedin_url", None)
+                lead_obj.twitter_url = lead.get("twitter_url", None)
+                lead_obj.github_url = lead.get("github_url", None)
+                lead_obj.facebook_url = lead.get("facebook_url", None)
+                lead_obj.lead_employment_history = employment_history
+                enriched_leads.append(lead_obj)
+
+        return enriched_leads

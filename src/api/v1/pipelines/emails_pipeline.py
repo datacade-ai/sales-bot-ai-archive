@@ -21,7 +21,7 @@ async def write_email_pipeline(email_request:EmailRequest):
     # 2. Create problem mappings if not exist
     # 3. Get organization domains (from whitelist and Apollo)
     # 4. Process organizations and generate emails
-
+    print("==========start processssss==========")
     campaign1 = await CampaignDocument.find_one(CampaignDocument.campaign_id.__eq__(email_request.campaign_id))
     logger.info(campaign1)
 
