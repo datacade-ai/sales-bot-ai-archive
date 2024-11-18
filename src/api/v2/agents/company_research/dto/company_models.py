@@ -76,7 +76,7 @@ class CompanyInfo(BaseModel):
     funding_information: FundingInfo
     recent_news: List[NewsItem]
     key_figures: List[KeyFigure]
-    key_customers: List[Customer] 
+    key_customers: List[Customer]
 
 class CompanyResearchInput(BaseModel):
     company_name: str
@@ -91,3 +91,7 @@ class CompanyResearchInput(BaseModel):
     key_features: List[str]
 
     context:dict
+
+class Company_Summarised(BaseModel):
+    company_info_summarised: str
+    
