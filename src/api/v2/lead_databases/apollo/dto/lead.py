@@ -33,3 +33,5 @@ class Lead(BaseModel):
     recipient_company: Optional[RecipientCompany] = None
     lead_education_history: Optional[Dict] = None
     lead_employment_history: List[Optional[EmploymentInstance]] = None
+
+    rank: Optional[int] = None

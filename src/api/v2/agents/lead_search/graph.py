@@ -126,6 +126,7 @@ async def process_organizations(state:LeadSearchState):
     return {"selected_leads":selected_leads}
 
 class ClassifyingObject(BaseModel):
+    rank:int = Field(description="The rank of the lead based on how similar they are to the persona, a number between 1 and 5 inclusive. 1 being the most similar.")
     lead_id:str = Field(description="The id of the lead")
     persona_id:str = Field(description="The id of the persona that the lead belongs to")
 class ClassifyingResponse(BaseModel):
@@ -139,27 +140,26 @@ async def lead_classification(state:LeadSearchState):
     
     for organization in state["enriched_organizations"]:
         leads = list(filter(lambda x:x.recipient_company.id == organization.id,state["selected_leads"]))
-        logger.info(f"Processing {len(leads)} leads for organization {organization.id}")
+        logger.info(f"Processing {len(leads)} leads for organization {organization.name}")
         
         if not leads:
             logger.warning(f"No leads found for organization {organization.id}")
             continue
             
-        prompt_raw = ""
-        
+        employee_prompt = ""
         for lead in leads:
-            lead_info = f"Lead ID: {lead.id} \nTitle: {lead.title},\nEmployment History: {lead.lead_employment_history}"
-            prompt_raw += f"{lead_info}\n"
+            lead_info = f"Employee ID: {lead.id} \nTitle: {lead.title}\n\n"
+            employee_prompt += f"{lead_info}\n"
         
         persona_prompt = ""
         for persona in state["personas"]:
-            persona_prompt += f"Persona ID: {persona.id}\nPersona Job Titles: {persona.job_titles}\nPersona Seniorities: {persona.seniority}\n"
+            persona_prompt += f"Persona ID: {persona.id}\nPersona Job Titles: {persona.job_titles}\nPersona Seniorities: {persona.seniority}\n\n"
 
-        human_message = HumanMessage(content=system_prompt.format(personas=persona_prompt,leads=prompt_raw))
+        human_message = HumanMessage(content=system_prompt.format(personas=persona_prompt,employees=employee_prompt))
 
         try:
             response:ClassifyingResponse = await agent.ainvoke([human_message])
-            logger.info(f"Classified {len(response.objects)} leads for organization {organization.id}")
+            logger.info(f"Classified {len(response.objects)} leads for organization {organization.name}")
             
             # Add debug logging for each classification
             for obj in response.objects:
@@ -167,6 +167,7 @@ async def lead_classification(state:LeadSearchState):
                 if lead:
                     classified_lead = lead.model_copy(deep=True) 
                     classified_lead.persona_id = obj.persona_id
+                    classified_lead.rank = obj.rank
                     classified_leads.append(classified_lead)
                 else:
                     logger.error(f"Lead {obj.lead_id} not found")
@@ -209,7 +210,8 @@ async def verification(state:LeadSearchState):
                 ), 
                 state["enriched_leads"]
             ))
-            for lead in leads:
+            sorted_leads:List[Lead] = sorted(leads, key=lambda x: x.rank)
+            for lead in sorted_leads:
                 if lead.email != None:
                     
                     result = await email_verifier(lead.email)
