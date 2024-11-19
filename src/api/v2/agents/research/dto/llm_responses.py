@@ -20,7 +20,7 @@ class ResearchResponse(BaseModel):
 class CompanyResearchData(BaseModel):
     basic_info: List[ResearchResponse] = Field(description="Basic REDACTED information responses")
     research_results: List[ResearchResponse] = Field(description="Detailed research responses")
-    context: str = Field(description="The context of the company")
+    context: dict = Field(description="The context of the company")
     
 class ResearchData(BaseModel):
     type: str = Field(default="object", description="Type of the research data")

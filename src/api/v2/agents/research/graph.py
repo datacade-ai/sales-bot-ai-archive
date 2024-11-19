@@ -161,10 +161,6 @@ async def get_summary(state:ResearchState):
   
   # Process URLs sequentially with delay
   for url in urls:
-      # Add delay before each fetch (except the first one)
-      if summaries:  # If not the first URL
-          await asyncio.sleep(5)
-          
       summary = await fetch_single_summary(url)
       if summary['summary'] != "No data found" and summary['summary'] != "Error fetching webpage":
           summaries.append(summary)
