@@ -28,7 +28,7 @@ class ResearchState(MessagesState):
   lead_title:str = ""
 
 async def generate_search_queries(state:ResearchState):
-  agent = ChatOpenAI(model="gpt-4o-mini",temperature=0.2).with_structured_output(SearchQueries)
+  agent = ChatOpenAI(model="gpt-4o-mini",temperature=0.2, max_tokens=1000).with_structured_output(SearchQueries)
 
 
   sys_prompt_raw = open("src/api/v2/agents/research/prompts/generate_search_queries.txt","r").read()
@@ -59,7 +59,7 @@ async def search(state:ResearchState):
           url = "https://example.invalid"
           payload = json.dumps({
               "q": query,
-              "num": 8, 
+              "num": 7, 
               "gl": "us"
           })
           headers = {
@@ -109,7 +109,7 @@ async def select_sources(state:ResearchState):
         {sources_lists}
   """)
 
-  agent = ChatOpenAI(model="gpt-4o-mini",temperature=0).with_structured_output(SourceGroupResponse)
+  agent = ChatOpenAI(model="gpt-4o",temperature=0, max_tokens=3000).with_structured_output(SourceGroupResponse)
   #agent = ChatVertexAI(model="gemini-1.5-flash",temperature=0.2, google_api_key='REDACTED').with_structured_output(SourceGroupResponse)
   response = await agent.ainvoke([sys_prompt,human_prompt])
 
@@ -168,7 +168,7 @@ async def get_summary(state:ResearchState):
 async def research_model(state:ResearchState):
   current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
   
-  model = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.1) 
+  model = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.1, max_tokens=10000) 
   #model = ChatOpenAI(model="gpt-4o-mini",temperature=0)
 
   #add delay

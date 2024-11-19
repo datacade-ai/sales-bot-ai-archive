@@ -52,7 +52,7 @@ async def get_webpage(input:Input) -> str:
 
   try:
     #agent = ChatOpenAI(model="gpt-4o-mini",temperature=0)
-    agent = ChatGoogleGenerativeAI(model="gemini-1.5-flash-8b",temperature=0) 
+    agent = ChatGoogleGenerativeAI(model="gemini-1.5-flash-8b",temperature=0, max_tokens=1000) 
     #gemini-1.5-flash-8b
 
     loader = SpiderLoader(
