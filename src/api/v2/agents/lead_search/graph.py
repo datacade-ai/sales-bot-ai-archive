@@ -355,14 +355,5 @@ async def get_leads(request:FindLeadsRequest):
         upsert=True
     )
     
-    try:
-        campaign_id = request.context["campaignId"]
-        save_email_data_url = f"{NEST_API_BASE}/campaigns.ai/finishedProcessing?campaignId={campaign_id}"
-        await asyncio.sleep(10)
-        async with aiohttp.ClientSession() as session:
-            async with session.get(save_email_data_url) as backend_response:
-                await backend_response.text()
-    except Exception as e:
-        logger.error(f"Error sending email data to backend: {str(e)}")
     
     return response["verified_leads"]
