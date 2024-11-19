@@ -117,53 +117,53 @@ async def select_sources(state:ResearchState):
 
   return {"scrape_urls": response.relevant_sources}
 
-async def get_summary(state:ResearchState):
-  scrape_urls = state["scrape_urls"]
-  urls = [url.url for url in scrape_urls]
-
-  async def fetch_single_summary(url: str) -> dict:
-    
-    input_ = get_webpage.Input(url=url, question=state["question"]) #, context=state["context"])
-    summary = await get_webpage.get_webpage(input_)
-    return {"url": url, "summary": summary}
-  
-  # Run all summary fetches concurrently
-  summaries = await asyncio.gather(
-    *[fetch_single_summary(url) for url in urls]
-  )
-
-  summaries = [
-    summary_dict for summary_dict in summaries 
-    if summary_dict['summary'] != "No data found" 
-    and summary_dict['summary'] != "Error fetching webpage"
-  ]
-
-  print("Summaries fetched")
-  return {"summaries": summaries}
-
 # async def get_summary(state:ResearchState):
 #   scrape_urls = state["scrape_urls"]
 #   urls = [url.url for url in scrape_urls]
-#   summaries = []
-#   print("Getting summaries")
+
 #   async def fetch_single_summary(url: str) -> dict:
-#       input_ = get_webpage.Input(url=url, question=state["question"])
-#       summary = await get_webpage.get_webpage(input_)
-#       return {"url": url, "summary": summary}
+    
+#     input_ = get_webpage.Input(url=url, question=state["question"]) #, context=state["context"])
+#     summary = await get_webpage.get_webpage(input_)
+#     return {"url": url, "summary": summary}
   
-#   # Process URLs sequentially with delay
-#   for url in urls:
-#       # Add delay before each fetch (except the first one)
-#       if summaries:  # If not the first URL
-#           await asyncio.sleep(5)
-          
-#       summary = await fetch_single_summary(url)
-#       if summary['summary'] != "No data found" and summary['summary'] != "Error fetching webpage":
-#           summaries.append(summary)
+#   # Run all summary fetches concurrently
+#   summaries = await asyncio.gather(
+#     *[fetch_single_summary(url) for url in urls]
+#   )
 
-#   print("Got summaries")
+#   summaries = [
+#     summary_dict for summary_dict in summaries 
+#     if summary_dict['summary'] != "No data found" 
+#     and summary_dict['summary'] != "Error fetching webpage"
+#   ]
 
+#   print("Summaries fetched")
 #   return {"summaries": summaries}
+
+async def get_summary(state:ResearchState):
+  scrape_urls = state["scrape_urls"]
+  urls = [url.url for url in scrape_urls]
+  summaries = []
+  print("Getting summaries")
+  async def fetch_single_summary(url: str) -> dict:
+      input_ = get_webpage.Input(url=url, question=state["question"])
+      summary = await get_webpage.get_webpage(input_)
+      return {"url": url, "summary": summary}
+  
+  # Process URLs sequentially with delay
+  for url in urls:
+      # Add delay before each fetch (except the first one)
+      if summaries:  # If not the first URL
+          await asyncio.sleep(5)
+          
+      summary = await fetch_single_summary(url)
+      if summary['summary'] != "No data found" and summary['summary'] != "Error fetching webpage":
+          summaries.append(summary)
+
+  print("Got summaries")
+
+  return {"summaries": summaries}
 
 async def research_model(state:ResearchState):
   current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
