@@ -6,7 +6,7 @@ from typing import TypedDict, Literal, Optional
 from src.logging import get_logger
 from ...request_response.write_email import WriteEmailsRequest
 from langgraph.graph import StateGraph, START, END
-
+from langchain_google_genai import ChatGoogleGenerativeAI
 logger = get_logger()
 
 class Email(TypedDict):
@@ -47,13 +47,22 @@ def build_graph():
     return graph_builder.compile()
 
 async def write_body(state: State):
-    logger.info("Calling OpenAI")
-    openai_agent = ChatAnthropic(
+    logger.info("Writing the body")
+    gemini_agent = ChatGoogleGenerativeAI(
+        model="gemini-1.5-pro",
+        temperature=0.7,
+        max_tokens=None,
+        timeout=None,
+        max_retries=2,
+    )
+
+    anthropic_agent = ChatAnthropic(
         model="REDACTED",
         temperature=0.7
     )
+
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "email")
-    print(instruction.instruction)
+
     request = state["request"]
     prompt_raw = open("src/api/v2/agents/write_email/prompts/write_email_test.txt").read()
     prompt = prompt_raw.format(**{
@@ -86,7 +95,13 @@ async def write_body(state: State):
     user_prompt = HumanMessage(content=prompt)
     state["messages"].append(user_prompt)
 
-    response = await openai_agent.ainvoke(state["messages"])
+    try:
+        response = await gemini_agent.ainvoke(state["messages"])
+    except Exception as e:
+        response = await anthropic_agent.ainvoke(state["messages"])
+        logger.error(f"Error writing the body: {e}")
+
+
     state["messages"].append(response)
     email = Email(
         type="email",
@@ -141,9 +156,17 @@ async def write_body(state: State):
 #     return {"messages": state["messages"], "emails": state["emails"]}
 
 async def write_subject(state: State):
-    openai_agent = ChatAnthropic(
+    anthropic_agent = ChatAnthropic(
         model="REDACTED",
         temperature=0.7
+    )
+
+    gemini_agent = ChatGoogleGenerativeAI(
+        model="gemini-1.5-pro",
+        temperature=0.7,
+        max_tokens=None,
+        timeout=None,
+        max_retries=2,
     )
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "subject")
 
@@ -174,16 +197,28 @@ async def write_subject(state: State):
     subject_prompt_obj = HumanMessage(content=subject_prompt)
     subject_prompts = [system_prompt, subject_prompt_obj]
     
-    response = await openai_agent.ainvoke(subject_prompts)
+    try:
+        response = await gemini_agent.ainvoke(subject_prompts)
+    except Exception as e:
+        response = await anthropic_agent.ainvoke(subject_prompts)
+        logger.error(f"Error writing the subject: {e}")
     subject_prompts.append(response)
 
     state["emails"][0]["subject"] = response.content
     return {"emails": state["emails"]}
     
 async def write_followup(state: State):
-    openai_agent = ChatAnthropic(
+    anthropic_agent = ChatAnthropic(
         model="REDACTED",
         temperature=0.7
+    )
+
+    gemini_agent = ChatGoogleGenerativeAI(
+        model="gemini-1.5-pro",
+        temperature=0.7,
+        max_tokens=None,
+        timeout=None,
+        max_retries=2,
     )
 
     logger.info("Writing the followup")
@@ -229,7 +264,11 @@ async def write_followup(state: State):
                 human_prompt.content += f"\n\nAdditional instructions:\n{x.instruction}"
             
             prompts.append(human_prompt)
-            response = await openai_agent.ainvoke(prompts)
+            try:
+                response = await gemini_agent.ainvoke(prompts)
+            except Exception as e:
+                response = await anthropic_agent.ainvoke(prompts)
+                logger.error(f"Error writing the followup: {e}")
             prompts.append(response)
             
             follow_up_content.append(response.content)
