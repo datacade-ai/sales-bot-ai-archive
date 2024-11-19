@@ -28,7 +28,7 @@ class ResearchState(MessagesState):
   lead_title:str = ""
 
 async def generate_search_queries(state:ResearchState):
-  agent = ChatOpenAI(model="gpt-4o-mini",temperature=0.2, max_tokens=1000).with_structured_output(SearchQueries)
+  agent = ChatOpenAI(model="gpt-4o",temperature=0.2, max_tokens=1000).with_structured_output(SearchQueries)
 
 
   sys_prompt_raw = open("src/api/v2/agents/research/prompts/generate_search_queries.txt","r").read()
