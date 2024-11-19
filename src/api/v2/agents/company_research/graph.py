@@ -81,7 +81,7 @@ async def basic_info_summariser(state: CompanyResearchState):
         Focus on unique identifiers
         No additional context or details.
             """
-    llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.2, max_tokens=1000)
+    llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.2)
     prompt = SystemMessage(content=prompt_raw)
 
     human_prompt = HumanMessage(content=f"""

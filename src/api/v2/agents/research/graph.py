@@ -168,7 +168,7 @@ async def get_summary(state:ResearchState):
 async def research_model(state:ResearchState):
   current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
   
-  model = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.1, max_tokens=10000) 
+  model = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.1) 
   #model = ChatOpenAI(model="gpt-4o-mini",temperature=0)
 
   #add delay
