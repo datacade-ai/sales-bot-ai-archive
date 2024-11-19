@@ -12,10 +12,8 @@ import asyncio
 import aiohttp
 from variables import NEST_API_BASE
 from src.logging import get_logger
-import json
-from datetime import datetime
 from langchain_google_genai import ChatGoogleGenerativeAI
-from api.v2.agents.research.dto.llm_responses import CompanyResearchOutput, CompanyResearchData, ResearchResponse
+from api.v2.agents.research.dto.llm_responses import CompanyResearchData, ResearchResponse
 
 logger = get_logger()
 
@@ -41,15 +39,6 @@ async def generate_basic_info(state: CompanyResearchState):
     company_domain = state["company_domain"]
     lead_name = state["lead_name"]
     lead_title = state["lead_title"]
-    
-    # questions = {
-    #     "about": f"What does {company_name} do, its main products and services and when was it founded",
-    #     #"specialties": f"What are {company_name}'s main products, services and expertise?",
-    #     "competitors": f"Who are {company_name}'s main competitors and customers?",
-    #     "funding": f"What is {company_name}'s funding history, investors and is it publically traded?",
-    #     "news": f"What are the recent developments and news about {company_name}?",
-    #     #"customers": f"Who are {company_name}'s main customers and case studies?"
-    # }
 
     questions = {
         "about": f"What is {company_name}'s background, key executives, and current size?",
@@ -98,7 +87,6 @@ async def generate_questions(state: CompanyResearchState):
     prompt = prompt.format(
         context = state["company_info_summarised"],
         company_name=state["company_name"],
-        #company_description=state["company_description"],
         product_name=state["product_name"],
         product_description=state["product_description"],
         product_features="\n".join(state["key_features"])
@@ -145,66 +133,21 @@ async def research_phase(state: CompanyResearchState):
         logger.error(f"Error in research phase: {e}")
         raise
 
-async def synthesize_research(state: CompanyResearchState):
-    """Synthesize all research results into a final comprehensive analysis"""
-    
-    research_results = state["research_results"]
-    context = state["company_info_summarised"]
-    company_name = state["company_name"]
-    basic_info = state["basic_info"]
-
-    synthesis_prompt = open("REDACTED.txt","r").read()
-
-    # Prepare context
-    context_str = f"""
-    Company Description: {context}
-    Company Name: {company_name}
-    Basic Info: {basic_info}
-    Research Results: {research_results}
-    """
-    
-    # llm = ChatGoogleGenerativeAI(
-    #     model="gemini-1.5-pro",
-    #     temperature=0.2
-    # ).with_structured_output(CompanyResearchOutput)
-    
-    llm = ChatOpenAI(model="gpt-4o",temperature=0.2, max_tokens=10000).with_structured_output(CompanyResearchOutput)
-
-    print("Synthesising research")
-    messages = [
-        SystemMessage(content=synthesis_prompt),
-        HumanMessage(content=context_str)
-    ]
-    
-    try:
-        response = await llm.ainvoke(messages)
-
-        print("Synthesis done")
-        return {
-            "basic_info": response.researchData.basic_info,
-            "research_results": response.researchData.research_results
-        }
-    except Exception as e:
-        logger.error(f"Error in synthesis phase: {e}")
-        raise
-
 graph_builder = StateGraph(CompanyResearchState)
 graph_builder.add_node("generate_basic_info",generate_basic_info)           
 graph_builder.add_node("basic_info_summariser", basic_info_summariser)
 graph_builder.add_node("generate_questions",generate_questions)
 graph_builder.add_node("research",research_phase)
-graph_builder.add_node("synthesize", synthesize_research)
 
 graph_builder.add_edge(START,"generate_basic_info")
 graph_builder.add_edge("generate_basic_info","basic_info_summariser")
 graph_builder.add_edge("basic_info_summariser","generate_questions")
 graph_builder.add_edge("generate_questions","research")
-graph_builder.add_edge("research","synthesize")
-graph_builder.add_edge("synthesize",END)
+graph_builder.add_edge("research",END)
 
 graph = graph_builder.compile()
 
-async def research_endpoint(company_data: CompanyResearchInput):
+async def research_endpoint(company_data: CompanyResearchInput) -> CompanyResearchData:
     logger.info(f"Researching {company_data}")
     result = await graph.ainvoke({
         "company_name": company_data.company_name,
@@ -222,14 +165,14 @@ async def research_endpoint(company_data: CompanyResearchInput):
         "final_synthesis": None
     })
 
+    basic_info: List[ResearchResponse] = result["basic_info"]
+    research_results: List[ResearchResponse] = result["research_results"]
+
     # Create output using the result directly since it's already structured
-    output = CompanyResearchOutput(
-        context=company_data.context,
-        researchData=CompanyResearchData(
-            basic_info=result["basic_info"],
-            research_results=result["research_results"],
-            context=company_data.context
-        )
+    output = CompanyResearchData(
+        basic_info=[response.model_dump() for response in basic_info],
+        research_results=[response.model_dump() for response in research_results],
+        context=company_data.context
     )
 
     data = output.model_dump()
