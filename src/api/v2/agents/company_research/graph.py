@@ -237,10 +237,6 @@ async def research_endpoint(company_data: CompanyResearchInput):
     save_email_data_url = f"{NEST_API_BASE}/leads/research"
     await asyncio.sleep(2)
 
-    current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
-    with open(f"Ovais_Testing/company_research_data_{current_datetime}.json", "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=4)
-
     async with aiohttp.ClientSession() as session:
         async with session.post(save_email_data_url, json=data) as response:
             await response.text()
