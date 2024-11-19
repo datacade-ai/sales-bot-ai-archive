@@ -155,6 +155,8 @@ async def get_summary(state:ResearchState):
       input_ = get_webpage.Input(url=url, question=state["question"])
       logger.info(f"Fetching summary for {input_.model_dump_json(indent=4)}")
       summary = await get_webpage.get_webpage(input_)
+      
+      logger.info(f"Got summary: {summary[:10]}")
       return {"url": url, "summary": summary}
   
   # Process URLs sequentially with delay
