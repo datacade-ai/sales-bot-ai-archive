@@ -149,6 +149,16 @@ graph_builder.add_edge("research",END)
 
 graph = graph_builder.compile()
 
+def clean_sources(sources: List[ResearchResponse]):
+    responses = []
+    for response in sources:
+        inner_sources = []
+        for source in response.sources:
+            if source.url != "" and source.reason != "":
+                inner_sources.append(source)
+        responses.append(ResearchResponse(question=response.question,answer=response.answer,sources=inner_sources))
+    return responses
+
 async def research_endpoint(company_data: CompanyResearchInput) -> CompanyResearchData:
     logger.info(f"Researching {company_data}")
     result = await graph.ainvoke({
@@ -167,8 +177,8 @@ async def research_endpoint(company_data: CompanyResearchInput) -> CompanyResear
         "final_synthesis": None
     })
 
-    basic_info: List[ResearchResponse] = result["basic_info"]
-    research_results: List[ResearchResponse] = result["research_results"]
+    basic_info: List[ResearchResponse] = clean_sources(result["basic_info"])
+    research_results: List[ResearchResponse] = clean_sources(result["research_results"])
 
     # Create output using the result directly since it's already structured
     output = CompanyResearchData(
