@@ -13,7 +13,7 @@ logger = get_logger()
 
 class Input(BaseModel):
   url: str = Field(description="The URL of the webpage to fetch")
-  question: str = Field(description="The question that we are trying to answer")
+  question: str = Field(description="The question that we are trying to answer",default="")
   #context: str = Field(description="The context of the question")
 
 def get_config(url:str) -> dict:

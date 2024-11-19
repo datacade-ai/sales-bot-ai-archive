@@ -153,6 +153,7 @@ async def get_summary(state:ResearchState):
   print("Getting summaries")
   async def fetch_single_summary(url: str) -> dict:
       input_ = get_webpage.Input(url=url, question=state["question"])
+      logger.info(f"Fetching summary for {input_.model_dump_json(indent=4)}")
       summary = await get_webpage.get_webpage(input_)
       return {"url": url, "summary": summary}
   
