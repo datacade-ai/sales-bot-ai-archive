@@ -7,6 +7,9 @@ from pydantic import BaseModel,Field
 import re
 import json
 from datetime import datetime
+from src.logging import get_logger
+
+logger = get_logger()
 
 class Input(BaseModel):
   url: str = Field(description="The URL of the webpage to fetch")
@@ -79,6 +82,6 @@ async def get_webpage(input:Input) -> str:
       
       answer = await agent.ainvoke([prompt,human_prompt])      
       return answer.content
-
   except Exception as e:
-    return "Error fetching webpage"
+    logger.error(f"Error fetching webpage: {e}")
+    return "No data found"
