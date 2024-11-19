@@ -68,7 +68,8 @@ async def get_webpage(input:Input) -> str:
     data = coroutine[0].page_content[:3500]
 
     if not data or data.strip() == "":
-      print("Fetching webpage failed")
+      logger.error("Fetching webpage failed")
+      logger.error(f"{coroutine}")
       return "No data found"
 
     else:
@@ -85,3 +86,38 @@ async def get_webpage(input:Input) -> str:
   except Exception as e:
     logger.error(f"Error fetching webpage: {e}")
     return "No data found"
+
+
+# async def get_webpage(input:Input) -> str:
+#   """
+#   Get the contents of a webpage as a markdown string for the provided URL.
+#   """
+#   url = input.url
+#   question = input.question
+#   try:
+#     #agent = ChatOpenAI(model="gpt-4o-mini",temperature=0)
+#     agent = ChatGoogleGenerativeAI(model="gemini-1.5-flash-8b",temperature=0)
+#     #gemini-1.5-flash-8b
+#     loader = SpiderLoader(
+#       url=url,
+#       mode="scrape",
+#       params=get_config(url)
+#     )
+#     print("Fetching webpage:",url)
+#     coroutine = await loader.aload()
+#     data = coroutine[0].page_content[:3500]
+#     print("Fetched webpage:",url)
+#     if not data or data.strip() == "":
+#       print("No Data found on the webpage:",url)
+#       return "No data found"
+#     else:
+#       prompt_raw = open("src/api/v2/agents/research/prompts/websearch_tool.txt","r").read()
+#       prompt = SystemMessage(content=prompt_raw)
+#       human_prompt = HumanMessage(content=f"""
+#         Page content: {data}
+#       """)
+#       answer = await agent.ainvoke([prompt,human_prompt])
+#       return answer.content
+#   except Exception as e:
+#     print("url:",url)
+#     return "Error fetching webpage"

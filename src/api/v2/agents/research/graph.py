@@ -13,6 +13,7 @@ import asyncio
 from langchain_google_genai import ChatGoogleGenerativeAI
 from datetime import datetime
 from src.logging import get_logger
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 logger = get_logger()
 
@@ -31,8 +32,7 @@ class ResearchState(MessagesState):
   lead_title:str = ""
 
 async def generate_search_queries(state:ResearchState):
-  agent = ChatOpenAI(model="gpt-4o",temperature=0.2, max_tokens=1000).with_structured_output(SearchQueries)
-
+  agent = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.2).with_structured_output(SearchQueries)
 
   sys_prompt_raw = open("src/api/v2/agents/research/prompts/generate_search_queries.txt","r").read()
   sys_prompt = SystemMessage(content=sys_prompt_raw)

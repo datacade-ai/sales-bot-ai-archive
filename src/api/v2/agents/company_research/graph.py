@@ -42,9 +42,11 @@ async def generate_basic_info(state: CompanyResearchState):
 
     questions = {
         "about": f"What is {company_name}'s background, key executives, and current size?",
-        "competitors": f"Who are {company_name}'s main competitors, target markets?",
-        "customers": f"Who are {company_name}'s main customers and case studies and what kind of reviews do they have for {company_name}?",
-        "funding/news": f"What is {company_name}'s financial details and recent news, including expansion plans?"
+        "competitors": f"Who are {company_name}'s main competitors, target markets?", 
+        "customers": f"Who are {company_name}'s main customers and case studies, and what kind of reviews do they have for {company_name}?",
+        "funding/news": f"What are {company_name}'s financial details and recent news, including expansion plans?",
+        "products/services": f"What are {company_name}'s main products or services, and what sets them apart in the market?",
+        "future_outlook": f"What is {company_name}'s long-term strategy, vision, and upcoming initiatives?"
     }
 
     tasks = [research_assistant(question,context, company_name, company_domain, lead_name, lead_title) for question in questions.values()]
