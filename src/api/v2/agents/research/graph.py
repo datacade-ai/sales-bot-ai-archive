@@ -12,6 +12,9 @@ from api.v2.request_response.research import ResearchResponse
 import asyncio
 from langchain_google_genai import ChatGoogleGenerativeAI
 from datetime import datetime
+from src.logging import get_logger
+
+logger = get_logger()
 
 class ResearchState(MessagesState):
   queries:List[str]
@@ -112,6 +115,8 @@ async def select_sources(state:ResearchState):
   agent = ChatOpenAI(model="gpt-4o",temperature=0, max_tokens=3000).with_structured_output(SourceGroupResponse)
   #agent = ChatVertexAI(model="gemini-1.5-flash",temperature=0.2, google_api_key='REDACTED').with_structured_output(SourceGroupResponse)
   response = await agent.ainvoke([sys_prompt,human_prompt])
+
+  logger.info(f"Found sources: {response.model_dump_json(indent=4)}")
 
   print("Resources have been selected")
 
