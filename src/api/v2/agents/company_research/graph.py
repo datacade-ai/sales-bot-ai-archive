@@ -81,7 +81,7 @@ async def basic_info_summariser(state: CompanyResearchState):
         Focus on unique identifiers
         No additional context or details.
             """
-    llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.2)
+    llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.2, max_tokens=1000)
     prompt = SystemMessage(content=prompt_raw)
 
     human_prompt = HumanMessage(content=f"""
@@ -168,7 +168,7 @@ async def synthesize_research(state: CompanyResearchState):
     #     temperature=0.2
     # ).with_structured_output(CompanyResearchOutput)
     
-    llm = ChatOpenAI(model="gpt-4o",temperature=0.2).with_structured_output(CompanyResearchOutput)
+    llm = ChatOpenAI(model="gpt-4o",temperature=0.2, max_tokens=10000).with_structured_output(CompanyResearchOutput)
 
     print("Synthesising research")
     messages = [
