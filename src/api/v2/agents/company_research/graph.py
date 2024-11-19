@@ -195,7 +195,7 @@ async def research_endpoint(company_data: CompanyResearchInput) -> CompanyResear
 
     async with aiohttp.ClientSession() as session:
         async with session.post(save_email_data_url, json=data) as response:
-            resp = await response.json()
+            resp = await response.text()
             print(resp)
     
     logger.info(f"Research done for {company_data.company_name}")
