@@ -227,7 +227,8 @@ async def research_endpoint(company_data: CompanyResearchInput):
         context=company_data.context,
         researchData=CompanyResearchData(
             basic_info=result["basic_info"],
-            research_results=result["research_results"]
+            research_results=result["research_results"],
+            context=company_data.company_description
         )
     )
 
