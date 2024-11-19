@@ -70,23 +70,22 @@ async def findyemail_finder(first_name:str,last_name:str,domain:str) -> FindEmai
         async with session.post(url, json=data, headers=headers) as response:
             try:
                 results = await response.json()
+                if bool(results["contact"]["email"]):
+                    return FindEmailOutput(
+                        email=results["contact"]["email"],
+                        status="VALID"
+                    )
+                else:
+                    return FindEmailOutput(
+                        email=None,
+                        status="INVALID"
+                    )
             except Exception as e:
                 logger.error(f"Error in findymail: {await response.text()}")
                 return FindEmailOutput(
                     email=None,
                     status="INVALID"
                 )
-    
-    if bool(results["contact"]["email"]):
-        return FindEmailOutput(
-            email=results["contact"]["email"],
-            status="VALID"
-        )
-    else:
-        return FindEmailOutput(
-            email=None,
-            status="INVALID"
-        )
 
 async def bounce_ban_verification(email:str):
     url = f"https://example.invalid{email}"
