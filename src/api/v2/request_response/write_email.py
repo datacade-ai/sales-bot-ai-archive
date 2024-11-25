@@ -15,6 +15,8 @@ class EmailInstructions(pydantic.BaseModel):
 
 class Context(pydantic.BaseModel):
     instructions: List[EmailInstructions]
+    lead:Any
+    campaignId:int
 
 class WriteEmailsRequest(pydantic.BaseModel):
     context: Context
