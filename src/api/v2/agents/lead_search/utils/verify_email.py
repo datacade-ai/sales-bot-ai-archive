@@ -134,31 +134,52 @@ async def findymail_verification(email: str):
     )
 
 async def email_verifier(email: str):
-    # Try bounce_ban first
-    try:
-        result = await bounce_ban_verification(email)
-        if result.status == "VALID":
-            return result
-    except Exception as e:
-        logger.error(f"Bounce Ban verification failed: {e}")
-    
-    logger.info(f"Bounce Ban verification failed, trying prospeo")
-
-    # If bounce_ban didn't return VALID, try prospeo
+    # using prospeo first, then bounce_ban, then findymail
     try:
         result = await prospeo_verification(email)
         if result.status == "VALID":
+            logger.info(f"Prospeo returned VALID")
             return result
+        elif result.status == "CATCH_ALL":
+            logger.info(f"Prospeo returned CATCH_ALL, trying bounceban")
+            bounceban_result = await bounce_ban_verification(email)
+            if bounceban_result.status == "VALID":
+                return bounceban_result
+            else:
+                return EmailVerificationOutput(
+                    email=bounceban_result.email,
+                    status=bounceban_result.status,
+                    info=bounceban_result.info
+                )
+        else:
+            logger.info(f"Prospeo returned INVALID")
+            return EmailVerificationOutput(
+                email=result.email,
+                status=result.status,
+                info=result.info
+            )
     except Exception as e:
         logger.error(f"Prospeo verification failed: {e}")
     
-    logger.info(f"Prospeo verification failed, trying findymail")
-
-    # If prospeo didn't return VALID, try findymail
     try:
         result = await findymail_verification(email)
         if result.status == "VALID":
-            return result
+            logger.info(f"FindYmail returned VALID, trying bounceban now")
+            bounceban_result = await bounce_ban_verification(email)
+            if bounceban_result.status == "VALID":
+                return bounceban_result
+            else:
+                return EmailVerificationOutput(
+                    email=bounceban_result.email,
+                    status=bounceban_result.status,
+                    info=bounceban_result.info
+                )
+        else:
+            return EmailVerificationOutput(
+                email=result.email,
+                status=result.status,
+                info=result.info
+            )
     except Exception as e:
         logger.error(f"FindYmail verification failed: {e}")
     
