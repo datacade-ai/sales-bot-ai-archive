@@ -318,7 +318,11 @@ def get_graph():
 async def get_leads(request:FindLeadsRequest):
     collection = await get_collection("lead_find_state")
     # Search for existing state using all context items
-    state = await collection.find_one({"context": request.context})
+    context_data = {
+        "campaignId":request.context.get("parentCampaignId"),
+        "organizationId":request.context.get("organizationId")
+    }
+    state = await collection.find_one({"context": context_data})
     
     if state:
         logger.info(f"Found existing context, resuming from page {state['current_page']}")
@@ -345,10 +349,10 @@ async def get_leads(request:FindLeadsRequest):
     })
     
     await collection.update_one(
-        {"context": request.context},  # Filter by context
+        {"context": context_data},  # Filter by context
         {
             "$set": {
-                "context": request.context,
+                "context": context_data,
                 "current_page": response["current_page"]
             }
         },
