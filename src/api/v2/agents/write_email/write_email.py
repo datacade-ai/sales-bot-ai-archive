@@ -35,7 +35,7 @@ async def write_email(request: WriteEmailsRequest):
 
     async with aiohttp.ClientSession() as session:
         try:
-            async with session.post(f"{NEST_API_BASE}/ai/email", json={"emails": result["emails"], "context": request.context}) as response:
+            async with session.post(f"{NEST_API_BASE}/ai/email", json={"emails": result["emails"], "context": request.context.model_dump()}) as response:
                 await response.json()
                 logger.info(f"Sent emails to backend")
         except Exception as e:
