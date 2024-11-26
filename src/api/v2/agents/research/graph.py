@@ -49,8 +49,6 @@ Lead Title: {state.get('lead_title', '')}
 
   response = await agent.ainvoke([sys_prompt,human_prompt])
 
-
-  print("Search queries generated")
   return {"queries":response}
 
 async def search(state:ResearchState):
@@ -116,8 +114,6 @@ async def select_sources(state:ResearchState):
   #agent = ChatVertexAI(model="gemini-1.5-flash",temperature=0.2, google_api_key='REDACTED').with_structured_output(SourceGroupResponse)
   response = await agent.ainvoke([sys_prompt,human_prompt])
 
-  print("Resources have been selected")
-
   return {"scrape_urls": response.relevant_sources}
 
 async def get_summary(state:ResearchState):
@@ -141,7 +137,6 @@ async def get_summary(state:ResearchState):
     and summary_dict['summary'] != "Error fetching webpage"
   ]
 
-  print("Summaries fetched")
   return {"summaries": summaries}
 
 # async def get_summary(state:ResearchState):

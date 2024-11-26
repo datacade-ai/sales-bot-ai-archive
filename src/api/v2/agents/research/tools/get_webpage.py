@@ -83,7 +83,6 @@ async def get_webpage(input:Input) -> str:
       answer = await agent.ainvoke([prompt,human_prompt])      
       return answer.content
   except Exception as e:
-    logger.error(f"Error fetching webpage: {e}")
     return "No data found"
 
 
