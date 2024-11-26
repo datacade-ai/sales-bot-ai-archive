@@ -8,7 +8,7 @@ from db_models.whitelist_document import WhitelistDocument
 from db_models.check_points import CheckPointModel
 from db_models.campaign_smith_history import CampaignSmithHistory
 from typing import Optional
-
+from api.v2.agents.lead_search.models.leads import LeadData
 import sys
 from src.logging import get_logger
 
@@ -19,7 +19,8 @@ models = [
     EmailDocument,
     WhitelistDocument,
     CheckPointModel,
-    CampaignSmithHistory
+    CampaignSmithHistory,
+    LeadData
 ]
 
 client: Optional[AsyncIOMotorClient] = None

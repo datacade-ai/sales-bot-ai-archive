@@ -1,4 +1,5 @@
 from typing import TypedDict,List,Dict
+from api.v2.agents.lead_search.models.leads import LeadData
 from api.v2.agents.lead_search.utils.verify_email import email_verifier
 from api.v2.request_response.find_leads import FindLeadsRequest,EmployeeRange,Persona,FindLeadsResponse
 from langgraph.graph import StateGraph,START,END
@@ -119,7 +120,13 @@ async def process_organizations(state:LeadSearchState):
         people = await apollo.get_people_for_organization(params)
         for person in people:
             person.recipient_company = organization
-            selected_leads.append(person)
+
+            lead = await LeadData.find_one({
+                "lead.id":person.id,
+                "context.organizationId":state["context"]["organizationId"]
+                })
+            if not lead:
+                selected_leads.append(person)
 
     state["selected_leads"] = selected_leads
     logger.info(f"Selected {len(selected_leads)} leads")
@@ -266,10 +273,20 @@ def clean_state(state:LeadSearchState):
 
 async def send_data_to_backend(lead: Lead, context: dict):
     url = f"{NEST_API_BASE}/campaigns.ai/v2"
-    data = FindLeadsResponse(
+    object = FindLeadsResponse(
         lead=lead,      
         context=context 
-    ).model_dump()
+    )
+    data = object.model_dump()
+    lead_dict = object.lead.model_dump()
+
+    await LeadData.find_one({"lead.id": lead.id}).upsert(
+        {"$set": {
+            "lead": lead_dict,  
+            "context": context
+        }},
+        on_insert=LeadData(lead=lead_dict,context=context)
+    )
     
     try:
         async with aiohttp.ClientSession() as session:

@@ -33,13 +33,6 @@ async def write_email(request: WriteEmailsRequest):
     graph = build_graph()
     result = await graph.ainvoke(state)
 
-    async with aiohttp.ClientSession() as session:
-        try:
-            async with session.post(f"{NEST_API_BASE}/ai/email", json={"emails": result["emails"], "context": request.context.model_dump()}) as response:
-                await response.json()
-                logger.info(f"Sent emails to backend")
-        except Exception as e:
-            logger.error(f"Error sending emails to backend: {e}")
     return result["emails"]
 
 def build_graph():
