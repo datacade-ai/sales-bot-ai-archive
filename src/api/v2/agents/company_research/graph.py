@@ -106,10 +106,6 @@ async def generate_questions(state: CompanyResearchState):
         questions_data = {"questions": []}
 
     questions = Questions(questions=questions_data["questions"])
-    
-    # Print questions if needed
-    for i, question in enumerate(questions.questions, 1):
-        print(f"{i}. {question}")
         
     return {"questions": questions}  # Return the Questions model
 

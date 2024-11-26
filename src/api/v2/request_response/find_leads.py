@@ -24,8 +24,8 @@ class FindLeadsRequest(BaseModel):
     @field_validator('number_of_leads')
     @classmethod
     def validate_number_of_leads(cls, v):
-        if v < 10:
-            raise ValueError("Number of leads must be greater than 10")
+        if v < 5:
+            raise ValueError("Number of leads must be greater than 5")
         return v
 
 class FindLeadsResponse(BaseModel):

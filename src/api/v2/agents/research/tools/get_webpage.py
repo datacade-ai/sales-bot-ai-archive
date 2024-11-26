@@ -69,7 +69,6 @@ async def get_webpage(input:Input) -> str:
 
     if not data or data.strip() == "":
       logger.error("Fetching webpage failed")
-      logger.error(f"{coroutine}")
       return "No data found"
 
     else:
@@ -84,7 +83,6 @@ async def get_webpage(input:Input) -> str:
       answer = await agent.ainvoke([prompt,human_prompt])      
       return answer.content
   except Exception as e:
-    logger.error(f"Error fetching webpage: {e}")
     return "No data found"
 
 

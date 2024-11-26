@@ -7,6 +7,9 @@ from src.logging import get_logger
 from ...request_response.write_email import WriteEmailsRequest
 from langgraph.graph import StateGraph, START, END
 from langchain_google_genai import ChatGoogleGenerativeAI
+import aiohttp
+from src.variables import NEST_API_BASE
+
 logger = get_logger()
 
 class Email(TypedDict):
@@ -29,6 +32,7 @@ async def write_email(request: WriteEmailsRequest):
     
     graph = build_graph()
     result = await graph.ainvoke(state)
+
     return result["emails"]
 
 def build_graph():
