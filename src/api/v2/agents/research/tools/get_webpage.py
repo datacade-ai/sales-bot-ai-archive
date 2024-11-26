@@ -69,7 +69,6 @@ async def get_webpage(input:Input) -> str:
 
     if not data or data.strip() == "":
       logger.error("Fetching webpage failed")
-      logger.error(f"{coroutine}")
       return "No data found"
 
     else:

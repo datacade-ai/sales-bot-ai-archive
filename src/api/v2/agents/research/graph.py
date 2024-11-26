@@ -116,8 +116,6 @@ async def select_sources(state:ResearchState):
   #agent = ChatVertexAI(model="gemini-1.5-flash",temperature=0.2, google_api_key='REDACTED').with_structured_output(SourceGroupResponse)
   response = await agent.ainvoke([sys_prompt,human_prompt])
 
-  logger.info(f"Found sources: {response.model_dump_json(indent=4)}")
-
   print("Resources have been selected")
 
   return {"scrape_urls": response.relevant_sources}
