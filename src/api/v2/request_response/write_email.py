@@ -15,10 +15,10 @@ class EmailInstructions(pydantic.BaseModel):
 
 class Context(pydantic.BaseModel):
     instructions: List[EmailInstructions]
-    lead:Optional[Any]
-    campaignId:Optional[int]
-    userOrganizationId:Optional[int]
-    leadId:Optional[int]
+    lead:Optional[Any] = None
+    campaignId:Optional[int] = None
+    userOrganizationId:Optional[int] = None
+    leadId:Optional[int] = None
     
 class WriteEmailsRequest(pydantic.BaseModel):
     context: Context
