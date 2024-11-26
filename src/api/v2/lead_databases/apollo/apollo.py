@@ -151,8 +151,12 @@ class ApolloImplementation():
         for chunk in lead_chunks:
             params = [ApolloBulkPersonEnrichmentParams(id=lead.id).model_dump() for lead in chunk]
             response = await self.apollo_api.bulk_people_enrichment(params)
-            for lead in response["matches"]:
-                
+            matches = [x for x in response["matches"] if x]
+            
+            if len(matches) == 0:
+                continue
+
+            for lead in matches:
                 employment_history = []
                 for instance in lead.get("employment_history", []):
                     history = EmploymentInstance(
