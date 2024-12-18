@@ -11,6 +11,7 @@ init_sentry()
 @asynccontextmanager
 async def lifespan(app: fastapi.FastAPI):
     await init_db()
+    print("DB initialized")
     asyncio.create_task(sqs_main())
     yield
 
@@ -24,4 +25,4 @@ def read_root():
 
 @app.get("/sentry-debug")
 async def trigger_error():
-    division_by_zero = 1 / 0
+    1 / 0

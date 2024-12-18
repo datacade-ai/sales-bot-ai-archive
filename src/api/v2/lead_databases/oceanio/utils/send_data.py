@@ -13,15 +13,14 @@ async def send_data_to_backend(lead: Lead, context: dict):
         lead=lead,      
         context=context 
     )
-    data = object.model_dump()
-    lead_dict = object.lead.model_dump()
+    data = object.model_dump(mode='json')
 
     await LeadData.find_one({"lead.id": lead.id}).upsert(
         {"$set": {
-            "lead": lead_dict,  
+            "lead": lead,  
             "context": context
         }},
-        on_insert=LeadData(lead=lead_dict,context=context)
+        on_insert=LeadData(lead=lead,context=context)
     )
     
     try:

@@ -1,5 +1,4 @@
 import aiohttp
-import os
 from src.logging import get_logger
 from .dto.people_search import PeopleSearchParams
 import os
@@ -10,13 +9,16 @@ logger = get_logger()
 
 class OceanioAPI:
     def __init__(self):
-        self.base_url = f"https://example.invalid"
+        self.base_url = "https://example.invalid"
         self.environment = os.getenv("ENVIRONMENT")
 
     async def people_search(self,params:PeopleSearchParams):
         if self.environment == "prod":
-            url = f"{self.base_url}/people/search"
-            return await self.post(url,params.model_dump())
+            url = f"{self.base_url}/search/people"
+            data = params.model_dump(exclude_none=True,by_alias=True)
+            print(data)
+            print(f"getting {data['size']} leads starting from {data['from']}")
+            return await self.post(url,data)
         else:
             logger.info("Using fake data for people search")
             with open("stash.json","r",encoding="utf-8") as f:
@@ -43,18 +45,27 @@ class OceanioAPI:
         url = url + f"?apiToken={os.getenv('OCEANIO_API_KEY')}"
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.post(url, headers=self.headers, json=data) as response:
+                async with session.post(url, json=data) as response:
+                    if response.status == 404:
+                        raise Exception("Resource not found")
+                    elif response.status == 422:
+                        raise Exception(await response.json())
+                    elif response.status == 402:
+                        raise Exception("Payment required - Please check your subscription")
+                    elif response.status != 200:
+                        raise Exception(f"Request failed with status code {response.status}")
+                    
                     oceanio_response = await response.json()
                     return oceanio_response
         except Exception as e:
             logger.error(f"Error in Oceanio API: {e}")
             logger.error(await response.text())
-            raise Exception(str(e))
+            raise Exception("Error in Oceanio API")
         
     async def get(self,url:str):
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, headers=self.headers) as response:
+                async with session.get(url) as response:
                     oceanio_response = await response.json()
                     return oceanio_response
         except Exception as e:

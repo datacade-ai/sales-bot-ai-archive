@@ -1,4 +1,4 @@
-from typing import TypedDict,List,Dict
+from typing import TypedDict,List
 from api.v2.agents.lead_search.models.leads import LeadData
 from api.v2.agents.lead_search.utils.verify_email import email_verifier
 from api.v2.request_response.find_leads import FindLeadsRequest,EmployeeRange,Persona,FindLeadsResponse
@@ -6,13 +6,11 @@ from langgraph.graph import StateGraph,START,END
 from api.v2.lead_databases.apollo.apollo import ApolloImplementation
 from api.v2.lead_databases.apollo.dto.apollo_params import ApolloOrganizationSearchParams,ApolloPeopleSearchParams
 from api.v2.lead_databases.apollo.dto.recipient_company import RecipientCompany
-import asyncio
 from api.v2.lead_databases.apollo.dto.lead import Lead
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel,Field
-from typing import Optional
 from langchain_core.messages import HumanMessage
-from api.v2.agents.lead_search.utils.find_email import FindEmailInput,email_finder
+from api.v2.agents.lead_search.utils.find_email import email_finder
 from src.logging import get_logger
 import math
 from src.variables import NEST_API_BASE
@@ -219,7 +217,7 @@ async def verification(state:LeadSearchState):
             ))
             sorted_leads:List[Lead] = sorted(leads, key=lambda x: x.rank)
             for lead in sorted_leads:
-                if lead.email != None:
+                if lead.email is not None:
                     
                     result = await email_verifier(lead.email)
                     if result.status == "VALID":
@@ -345,7 +343,7 @@ async def get_leads(request:FindLeadsRequest):
         logger.info(f"Found existing context, resuming from page {state['current_page']}")
         current_page = state["current_page"]
     else:
-        logger.info(f"No existing context found, starting from page 1")
+        logger.info("No existing context found, starting from page 1")
         current_page = 1
     
     graph = get_graph()

@@ -134,7 +134,7 @@ class CompaniesFilters(BaseModel):
 
 class PeopleSearchParams(BaseModel):
     size: Optional[int] = 10
-    from_: Optional[int] = Field(0, alias="from")
+    from_: Optional[int] = Field(serialization_alias="from",exclude=False)
     searchAfter: Optional[str] = None
     peopleFilters: Optional[PeopleFilters] = None
     companiesFilters: Optional[CompaniesFilters] = None
@@ -145,5 +145,5 @@ class PeopleSearchParams(BaseModel):
 class PeopleSearchResponse(BaseModel):
     leads:List[Lead]
     context:dict
-    total:int
-    searchAfter:str
+    totalAvailable:int
+    totalExtracted:int

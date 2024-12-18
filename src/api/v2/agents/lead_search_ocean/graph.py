@@ -52,8 +52,10 @@ async def find_emails_node(state:LeadSearchOceanState):
             lead.email = result.email
             lead.mx_records = result.info["mx_records"]
             lead.smtp_provider = result.info["smtp_provider"]
+            
             company = await company_search(lead.recipient_company.domain)
-            lead.recipient_company.description = company
+            lead.recipient_company = company
+            
             await send_data_to_backend(lead,state["context"])
             selected_leads.append(lead)
         else:

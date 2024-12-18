@@ -23,37 +23,43 @@ async def people_search(
     state = await collection.find_one({"context":context})
     
     if state:
-        search_after = state["searchAfter"]
+        total_extracted = state["total_extracted"]
     else:
-        search_after = None
+        total_extracted = 1
+    
+    print(f"total_extracted: {total_extracted}")
 
     people_search_params = PeopleSearchParams(
         peopleFilters=people_filters,
         companiesFilters=companies_filters,
         onePersonPerDomain=True,
         size=size,
-        searchAfter=search_after
+        from_=total_extracted
     )
-
+    
     results_raw = await ocean.people_search(people_search_params)
     leads = ocean_response_to_leads(results_raw["people"])
+    
+    total_extracted = total_extracted + len(leads)
+    
     results = PeopleSearchResponse(
         leads=leads,
         context=context,
-        total=results_raw["total"],
-        searchAfter=results_raw["searchAfter"]
+        totalAvailable=results_raw["total"],
+        totalExtracted=total_extracted
     )
-    
-    await upsert_state(context,results.searchAfter,collection)
+
+    await upsert_state(context,total_extracted,results_raw["total"],collection)
     
     return results
 
-async def upsert_state(context:dict,search_after:str,collection:AsyncIOMotorCollection):
+async def upsert_state(context:dict,total_extracted:int,total_available:int,collection:AsyncIOMotorCollection):
     await collection.update_one(
         {"context":context},
         {
             "$set":{
-                "searchAfter":search_after
+                "total_extracted":total_extracted,
+                "total_available":total_available
             }
         },
         upsert=True
@@ -93,9 +99,10 @@ def ocean_response_to_leads(leads:List[dict]) -> List[Lead]:
     
     return result
 
-async def company_search(domain:str) -> dict:
+async def company_search(domain:str) -> RecipientCompany:
     response = await ocean.company_search(domain)
-    return ocean_response_to_company(response)
+    company = ocean_response_to_company(response)
+    return company
 
 def ocean_response_to_company(response: dict) -> RecipientCompany:
     # Get social media URLs
