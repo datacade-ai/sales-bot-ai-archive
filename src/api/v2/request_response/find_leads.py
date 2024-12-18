@@ -1,6 +1,6 @@
 from pydantic import BaseModel, field_validator
-from typing import List,Optional,Any
-from api.v2.lead_databases.apollo.dto.lead import Lead
+from typing import List,Optional
+from src.api.v2.lead_databases.apollo.dto.lead import Lead
 
 class Persona(BaseModel):
     id:int

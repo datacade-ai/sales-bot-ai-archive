@@ -19,8 +19,9 @@ from .agents.campaign_smith.views import get_full_thread, initiate_conversation,
 from .request_response.classify_email import ClassifyEmailRequest, ClassifyEmailResponse
 from .agents.lead_search.graph import get_leads
 from .request_response.find_leads import FindLeadsRequest
+from src.api.v2.agents.lead_search_ocean.dto.find_leads import FindLeadsRequest as FindLeadsOceanRequest
 from fastapi import BackgroundTasks
-
+from .agents.lead_search_ocean.graph import find_leads as find_leads_ocean
 
 router = APIRouter()
 
@@ -83,3 +84,8 @@ async def verify_email_endpoint(request: VerifyEmailRequest):
     response = await email_verifier(request.email)
     return response
 
+@router.post("/find-leads-ocean")
+async def find_leads_ocean_endpoint(request:FindLeadsOceanRequest):
+    print("Finding leads!")
+    response = await find_leads_ocean(request)
+    return response
