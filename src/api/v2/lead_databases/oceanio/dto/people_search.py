@@ -19,27 +19,27 @@ class SocialMedias(BaseModel):
 
 class YearFounded(BaseModel):
     to: Optional[int] = None
-    from_: Optional[int] = Field(None, alias="from")
+    from_: Optional[int] = Field(None, serialization_alias="from")
 
 
 class CountriesCount(BaseModel):
     to: Optional[int] = None
-    from_: Optional[int] = Field(None, alias="from")
+    from_: Optional[int] = Field(None, serialization_alias="from")
 
 
 class EmployeeCount(BaseModel):
     to: Optional[int] = None
-    from_: Optional[int] = Field(None, alias="from")
+    from_: Optional[int] = Field(None, serialization_alias="from")
 
 
 class WebTrafficVisits(BaseModel):
     to: Optional[int] = None
-    from_: Optional[int] = Field(None, alias="from")
+    from_: Optional[int] = Field(None, serialization_alias="from")
 
 
 class MobileApps(BaseModel):
     to: Optional[int] = None
-    from_: Optional[int] = Field(None, alias="from")
+    from_: Optional[int] = Field(None, serialization_alias="from")
 
 
 class Geolocation(BaseModel):
@@ -50,12 +50,12 @@ class Geolocation(BaseModel):
 
 class LocationsCount(BaseModel):
     to: Optional[int] = None
-    from_: Optional[int] = Field(None, alias="from")
+    from_: Optional[int] = Field(None, serialization_alias="from")
 
 
 class DepartmentSize(BaseModel):
     to: Optional[int] = None
-    from_: Optional[int] = Field(None, alias="from")
+    from_: Optional[int] = Field(None, serialization_alias="from")
     department: Optional[str] = None
 
 

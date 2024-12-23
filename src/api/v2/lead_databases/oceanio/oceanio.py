@@ -12,21 +12,21 @@ ocean = OceanioAPI()
 async def people_search(
         people_filters:PeopleFilters,
         companies_filters:CompaniesFilters,
-        context:dict,
+        context:dict=None,
         size:int=10,
     ) -> PeopleSearchResponse:
     
-    if not context:
-        raise ValueError("Context is required")
-    
-    collection = await get_collection("lead_find_state")
-    state = await collection.find_one({"context":context})
-    
-    if state:
-        total_extracted = state["total_extracted"]
+    if context:    
+        collection = await get_collection("lead_find_state")
+        state = await collection.find_one({"context":context})
+
+        if state:
+            total_extracted = state["total_extracted"]
+        else:
+            total_extracted = 1
     else:
         total_extracted = 1
-    
+
     print(f"total_extracted: {total_extracted}")
 
     people_search_params = PeopleSearchParams(
@@ -44,12 +44,13 @@ async def people_search(
     
     results = PeopleSearchResponse(
         leads=leads,
-        context=context,
+        context={} if not context else context,
         totalAvailable=results_raw["total"],
         totalExtracted=total_extracted
     )
 
-    await upsert_state(context,total_extracted,results_raw["total"],collection)
+    if context:
+        await upsert_state(context,total_extracted,results_raw["total"],collection)
     
     return results
 
