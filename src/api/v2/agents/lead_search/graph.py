@@ -115,7 +115,9 @@ async def process_organizations(state:LeadSearchState):
                 per_page=100,
                 contact_email_status=["verified"],
             )
+        logger.info(f"Searching for people in {organization.name}")
         people = await apollo.get_people_for_organization(params)
+        logger.info(f"Found {len(people)} people in {organization.name}")
         for person in people:
             person.recipient_company = organization
 
