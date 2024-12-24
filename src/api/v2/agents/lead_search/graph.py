@@ -283,7 +283,7 @@ async def send_data_to_backend(lead: Lead, context: dict):
         context=context 
     )
     data = object.model_dump()
-    lead_dict = object.lead.model_dump()
+    # lead_dict = object.lead.model_dump()
 
     # await LeadData.find_one({"lead.id": lead.id}).upsert(
     #     {"$set": {
@@ -292,6 +292,7 @@ async def send_data_to_backend(lead: Lead, context: dict):
     #     }},
     #     on_insert=LeadData(lead=lead_dict,context=context)
     # )
+    logger.info("before try catch")
     
     try:
         logger.info("inside aiohttp catch try")
