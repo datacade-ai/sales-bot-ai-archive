@@ -294,6 +294,7 @@ async def send_data_to_backend(lead: Lead, context: dict):
     # )
     
     try:
+        logger.info("inside aiohttp catch try")
         async with aiohttp.ClientSession() as session:
             async with session.post(url, json=data) as response:
                 data = await response.json()
