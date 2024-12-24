@@ -121,15 +121,16 @@ async def process_organizations(state:LeadSearchState):
         for person in people:
             person.recipient_company = organization
             logger.info(f"Checking if {person.id} is already in the database")
-            lead = await LeadData.find_one({
-                "lead.id":person.id,
-                "context.organizationId":state["context"]["organizationId"]
-                })
-            if not lead:
-                logger.info(f"Adding {person.id} to selected leads")
-                selected_leads.append(person)
-            else:
-                logger.info(f"Lead {person.id} already exists in the database")
+            # lead = await LeadData.find_one({
+            #     "lead.id":person.id,
+            #     "context.organizationId":state["context"]["organizationId"]
+            #     })
+            # if not lead:
+            #     logger.info(f"Adding {person.id} to selected leads")
+            #     selected_leads.append(person)
+            # else:
+            #     logger.info(f"Lead {person.id} already exists in the database")
+            selected_leads.append(person)
 
     state["selected_leads"] = selected_leads
     logger.info(f"Selected {len(selected_leads)} leads")
