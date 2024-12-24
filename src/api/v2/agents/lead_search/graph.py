@@ -282,7 +282,9 @@ async def send_data_to_backend(lead: Lead, context: dict):
         lead=lead,      
         context=context 
     )
-    data = object.model_dump()
+    logger.info("before model dump")
+    data = object.model_dump(mode="json")
+    logger.info("after model dump")
     # lead_dict = object.lead.model_dump()
 
     # await LeadData.find_one({"lead.id": lead.id}).upsert(
