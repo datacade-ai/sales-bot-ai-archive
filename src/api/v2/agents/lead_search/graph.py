@@ -1,5 +1,4 @@
 from typing import TypedDict,List
-from api.v2.agents.lead_search.models.leads import LeadData
 from api.v2.agents.lead_search.utils.verify_email import email_verifier
 from api.v2.request_response.find_leads import FindLeadsRequest,EmployeeRange,Persona,FindLeadsResponse
 from langgraph.graph import StateGraph,START,END
@@ -245,6 +244,7 @@ async def verification(state:LeadSearchState):
                         verified_lead.mx_records = result.info["mx_records"]
                         verified_lead.smtp_provider = result.info["smtp_provider"]
                         verified_leads.append(verified_lead)
+                        logger.info(f"Verified lead {lead.id} with email {lead.email}")
                         await send_data_to_backend(verified_lead, state["context"])
                         break
                 else:
@@ -276,6 +276,7 @@ def clean_state(state:LeadSearchState):
         }
 
 async def send_data_to_backend(lead: Lead, context: dict):
+    logger.info(f"Sending lead {lead.id} to backend")
     url = f"{NEST_API_BASE}/campaigns.ai/v2"
     object = FindLeadsResponse(
         lead=lead,      
