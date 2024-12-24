@@ -1,6 +1,5 @@
 from pydantic import BaseModel, field_validator
-from typing import List,Optional
-from src.api.v2.lead_databases.apollo.dto.lead import Lead
+from typing import List,Optional,Any
 
 class Persona(BaseModel):
     id:int
@@ -29,6 +28,6 @@ class FindLeadsRequest(BaseModel):
         return v
 
 class FindLeadsResponse(BaseModel):
-    leads:Optional[List[Lead]] = None
-    lead:Optional[Lead] = None
+    leads:Optional[List[Any]] = None
+    lead:Optional[Any] = None
     context:Optional[dict] = None
