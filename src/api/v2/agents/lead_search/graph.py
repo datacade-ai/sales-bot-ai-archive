@@ -278,10 +278,12 @@ def clean_state(state:LeadSearchState):
 async def send_data_to_backend(lead: Lead, context: dict):
     logger.info(f"Sending lead {lead.id} to backend")
     url = f"{NEST_API_BASE}/campaigns.ai/v2"
+    logger.info("before object")
     object = FindLeadsResponse(
         lead=lead,      
         context=context 
     )
+    logger.info("after object")
     logger.info("before model dump")
     data = object.model_dump(mode="json")
     logger.info("after model dump")
