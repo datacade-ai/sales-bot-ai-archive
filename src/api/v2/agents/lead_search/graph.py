@@ -120,7 +120,7 @@ async def process_organizations(state:LeadSearchState):
         logger.info(f"Found {len(people)} people in {organization.name}")
         for person in people:
             person.recipient_company = organization
-            logger.info(f"Checking if {person.id} is already in the database")
+            # logger.info(f"Checking if {person.id} is already in the database")
             # lead = await LeadData.find_one({
             #     "lead.id":person.id,
             #     "context.organizationId":state["context"]["organizationId"]
@@ -284,13 +284,13 @@ async def send_data_to_backend(lead: Lead, context: dict):
     data = object.model_dump()
     lead_dict = object.lead.model_dump()
 
-    await LeadData.find_one({"lead.id": lead.id}).upsert(
-        {"$set": {
-            "lead": lead_dict,  
-            "context": context
-        }},
-        on_insert=LeadData(lead=lead_dict,context=context)
-    )
+    # await LeadData.find_one({"lead.id": lead.id}).upsert(
+    #     {"$set": {
+    #         "lead": lead_dict,  
+    #         "context": context
+    #     }},
+    #     on_insert=LeadData(lead=lead_dict,context=context)
+    # )
     
     try:
         async with aiohttp.ClientSession() as session:
