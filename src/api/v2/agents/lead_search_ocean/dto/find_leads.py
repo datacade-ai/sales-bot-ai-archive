@@ -3,6 +3,6 @@ from src.api.v2.lead_databases.oceanio.dto.people_search import PeopleFilters,Co
 
 class FindLeadsRequest(BaseModel):
     context:dict
-    people_filters:PeopleFilters
-    companies_filters:CompaniesFilters
+    peopleFilters:PeopleFilters
+    companiesFilters:CompaniesFilters
     target:int
