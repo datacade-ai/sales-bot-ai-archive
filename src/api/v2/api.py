@@ -22,6 +22,7 @@ from .request_response.find_leads import FindLeadsRequest
 from src.api.v2.agents.lead_search_ocean.dto.find_leads import FindLeadsRequest as FindLeadsOceanRequest
 from fastapi import BackgroundTasks
 from .agents.lead_search_ocean.graph import find_leads as find_leads_ocean
+from .lead_databases.oceanio.oceanio import people_search
 
 router = APIRouter()
 
@@ -89,3 +90,14 @@ async def find_leads_ocean_endpoint(request:FindLeadsOceanRequest):
     print("Finding leads!")
     response = await find_leads_ocean(request)
     return response
+
+@router.post("/find-leads-ocean-sample")
+async def find_leads_ocean_sample_endpoint(request:FindLeadsOceanRequest):
+    response = await people_search(
+        people_filters=request.peopleFilters,
+        companies_filters=request.companiesFilters,
+        size=5
+    )
+    return response
+
+

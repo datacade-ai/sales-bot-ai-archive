@@ -91,8 +91,8 @@ def build_graph():
 async def find_leads(input:FindLeadsOceanRequest):
     state = LeadSearchOceanState(
         target=input.target,
-        people_filters=input.people_filters,
-        companies_filters=input.companies_filters,
+        people_filters=input.peopleFilters,
+        companies_filters=input.companiesFilters,
         focused_leads=[],
         discarded_leads=[],
         selected_leads=[],
