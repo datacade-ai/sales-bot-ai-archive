@@ -4,7 +4,6 @@ from langgraph.graph import StateGraph,START,END
 from typing import TypedDict,List
 from api.v2.agents.company_research.dto.questions import Questions
 from api.v2.agents.research.graph import research_assistant
-from api.v2.request_response.research import ResearchResponse
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
 from api.v2.agents.company_research.dto.company_models import Company_Summarised

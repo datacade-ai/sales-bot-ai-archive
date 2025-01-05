@@ -1,4 +1,4 @@
-from typing import TypedDict,List,Dict
+from typing import TypedDict,List
 from api.v2.agents.lead_search.models.leads import LeadData
 from api.v2.agents.lead_search.utils.verify_email import email_verifier
 from api.v2.request_response.find_leads import FindLeadsRequest,EmployeeRange,Persona,FindLeadsResponse
@@ -6,13 +6,11 @@ from langgraph.graph import StateGraph,START,END
 from api.v2.lead_databases.apollo.apollo import ApolloImplementation
 from api.v2.lead_databases.apollo.dto.apollo_params import ApolloOrganizationSearchParams,ApolloPeopleSearchParams
 from api.v2.lead_databases.apollo.dto.recipient_company import RecipientCompany
-import asyncio
 from api.v2.lead_databases.apollo.dto.lead import Lead
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel,Field
-from typing import Optional
 from langchain_core.messages import HumanMessage
-from api.v2.agents.lead_search.utils.find_email import FindEmailInput,email_finder
+from api.v2.agents.lead_search.utils.find_email import email_finder
 from src.logging import get_logger
 import math
 from src.variables import NEST_API_BASE
@@ -117,16 +115,22 @@ async def process_organizations(state:LeadSearchState):
                 per_page=100,
                 contact_email_status=["verified"],
             )
+        logger.info(f"Searching for people in {organization.name}")
         people = await apollo.get_people_for_organization(params)
+        logger.info(f"Found {len(people)} people in {organization.name}")
         for person in people:
             person.recipient_company = organization
-
-            lead = await LeadData.find_one({
-                "lead.id":person.id,
-                "context.organizationId":state["context"]["organizationId"]
-                })
-            if not lead:
-                selected_leads.append(person)
+            # logger.info(f"Checking if {person.id} is already in the database")
+            # lead = await LeadData.find_one({
+            #     "lead.id":person.id,
+            #     "context.organizationId":state["context"]["organizationId"]
+            #     })
+            # if not lead:
+            #     logger.info(f"Adding {person.id} to selected leads")
+            #     selected_leads.append(person)
+            # else:
+            #     logger.info(f"Lead {person.id} already exists in the database")
+            selected_leads.append(person)
 
     state["selected_leads"] = selected_leads
     logger.info(f"Selected {len(selected_leads)} leads")
@@ -219,7 +223,7 @@ async def verification(state:LeadSearchState):
             ))
             sorted_leads:List[Lead] = sorted(leads, key=lambda x: x.rank)
             for lead in sorted_leads:
-                if lead.email != None:
+                if lead.email is not None:
                     
                     result = await email_verifier(lead.email)
                     if result.status == "VALID":
@@ -241,6 +245,7 @@ async def verification(state:LeadSearchState):
                         verified_lead.mx_records = result.info["mx_records"]
                         verified_lead.smtp_provider = result.info["smtp_provider"]
                         verified_leads.append(verified_lead)
+                        logger.info(f"Verified lead {lead.id} with email {lead.email}")
                         await send_data_to_backend(verified_lead, state["context"])
                         break
                 else:
@@ -272,23 +277,30 @@ def clean_state(state:LeadSearchState):
         }
 
 async def send_data_to_backend(lead: Lead, context: dict):
+    logger.info(f"Sending lead {lead.id} to backend")
     url = f"{NEST_API_BASE}/campaigns.ai/v2"
+    logger.info("before object")
     object = FindLeadsResponse(
         lead=lead,      
         context=context 
     )
-    data = object.model_dump()
-    lead_dict = object.lead.model_dump()
+    logger.info("after object")
+    logger.info("before model dump")
+    data = object.model_dump(mode="json")
+    logger.info("after model dump")
+    # lead_dict = object.lead.model_dump()
 
-    await LeadData.find_one({"lead.id": lead.id}).upsert(
-        {"$set": {
-            "lead": lead_dict,  
-            "context": context
-        }},
-        on_insert=LeadData(lead=lead_dict,context=context)
-    )
+    # await LeadData.find_one({"lead.id": lead.id}).upsert(
+    #     {"$set": {
+    #         "lead": lead_dict,  
+    #         "context": context
+    #     }},
+    #     on_insert=LeadData(lead=lead_dict,context=context)
+    # )
+    logger.info("before try catch")
     
     try:
+        logger.info("inside aiohttp catch try")
         async with aiohttp.ClientSession() as session:
             async with session.post(url, json=data) as response:
                 data = await response.json()
@@ -345,7 +357,7 @@ async def get_leads(request:FindLeadsRequest):
         logger.info(f"Found existing context, resuming from page {state['current_page']}")
         current_page = state["current_page"]
     else:
-        logger.info(f"No existing context found, starting from page 1")
+        logger.info("No existing context found, starting from page 1")
         current_page = 1
     
     graph = get_graph()
