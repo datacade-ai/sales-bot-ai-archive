@@ -13,7 +13,7 @@ class OceanioAPI:
         self.environment = os.getenv("ENVIRONMENT")
 
     async def people_search(self,params:PeopleSearchParams):
-        if self.environment == "prod":
+        if self.environment in ["prod","stage"]:
             url = f"{self.base_url}/search/people"
             data = params.model_dump(exclude_none=True,by_alias=True)
             print(data)
@@ -32,7 +32,7 @@ class OceanioAPI:
                 }
     
     async def company_search(self,domain:str):
-        if self.environment == "prod":
+        if self.environment in ["prod","stage"]:
             url = f"{self.base_url}/enrich/company"
             return await self.post(url, {"company": {"domain": domain}})
         else:

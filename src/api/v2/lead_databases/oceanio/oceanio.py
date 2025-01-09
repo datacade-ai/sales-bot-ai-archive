@@ -5,6 +5,8 @@ from src.api.v2.lead_databases.apollo.dto.lead import Lead,EmploymentInstance,Re
 from src.database import get_collection
 from typing import List
 from src.logging import get_logger
+import random
+import string
 
 logger = get_logger()
 ocean = OceanioAPI()
@@ -116,6 +118,7 @@ def ocean_response_to_company(response: dict) -> RecipientCompany:
     primary_location = next((loc for loc in response.get("locations", []) if loc.get("primary")), {})
     
     return RecipientCompany(
+        id=''.join(random.choices(string.ascii_letters + string.digits, k=10)),
         name=response.get("name"),
         domain=response.get("domain"),
         website_url=response.get("rootUrl"),
