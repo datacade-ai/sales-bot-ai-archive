@@ -1,6 +1,5 @@
 import pydantic
-from typing import Dict, Any,List
-from langchain_core.messages import BaseMessage
+from typing import Any,List
 from typing import Optional, Literal
 
 class Approach(pydantic.BaseModel):
@@ -9,7 +8,7 @@ class Approach(pydantic.BaseModel):
     personality: str
 
 class EmailInstructions(pydantic.BaseModel):
-    type: Literal["email", "followup","subject"]
+    type: Literal["email", "followup","subject","linkedin_message","linkedin_followup","linkedin_connection_message"]
     order: int
     instruction: str
 

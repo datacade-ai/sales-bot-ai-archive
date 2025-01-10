@@ -63,6 +63,7 @@ async def find_emails_node(state:LeadSearchOceanState):
 
     logger.info(f"Found {len(selected_leads)} valid emails")
     logger.info(f"Found {len(discarded_leads)} invalid emails")
+    logger.info(f"Discarded leads: {[lead.email for lead in discarded_leads]}")
 
     return {
         "selected_leads": selected_leads,
