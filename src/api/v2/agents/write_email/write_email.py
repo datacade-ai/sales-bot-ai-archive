@@ -7,7 +7,7 @@ from src.logging import get_logger
 from ...request_response.write_email import WriteEmailsRequest
 from langgraph.graph import START, END
 from langchain_google_genai import ChatGoogleGenerativeAI
-
+from src.api.v2.request_response.write_email import EmailInstructions
 logger = get_logger()
 
 class Email(TypedDict):
@@ -56,6 +56,9 @@ def build_graph():
 async def write_body(state: State):
     logger.info("Writing the body")
 
+    if not action_exists("email", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "email")
 
     request = state["request"]
@@ -81,16 +84,16 @@ async def write_body(state: State):
         "language": request.approach.language,
         "personality": request.approach.personality
     })
-
+    messages = []
     system_prompt = SystemMessage(content=system)
-    state["messages"].append(system_prompt)
+    messages.append(system_prompt)
 
     user_prompt = HumanMessage(content=prompt)
-    state["messages"].append(user_prompt)
+    messages.append(user_prompt)
 
-    response = await llm_calls(state["messages"])
+    response = await llm_calls(messages)
 
-    state["messages"].append(response)
+    messages.append(response)
     content = Email(
         type="email",
         order=0,
@@ -99,10 +102,14 @@ async def write_body(state: State):
     )
     state["contents"].append(content)
 
-    return {"messages": state["messages"]}
+    return {"messages": messages, "contents": state["contents"]}
 
 async def write_subject(state: State):
     logger.info("Writing the subject")
+
+    if not action_exists("subject", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "subject")
 
     request = state["request"]
@@ -133,6 +140,9 @@ async def write_subject(state: State):
     
 async def write_followup(state: State):
     logger.info("Writing the followup")
+
+    if not action_exists("followup", state["request"].context.instructions):
+        return {"contents": state["contents"]}
 
     request = state["request"]
     sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
@@ -181,6 +191,9 @@ async def write_followup(state: State):
 async def write_linkedin_message(state: State):
     logger.info("Writing the LinkedIn message")
 
+    if not action_exists("linkedin_message", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+    
     request = state["request"]
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "linkedin_message")
     messages = []
@@ -225,6 +238,9 @@ async def write_linkedin_message(state: State):
 async def write_linkedin_followup(state: State):
     logger.info("Writing the followup")
 
+    if not action_exists("linkedin_followup", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+    
     request = state["request"]
     sys_prompt_raw = open("REDACTED.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
@@ -271,6 +287,9 @@ async def write_linkedin_followup(state: State):
 async def write_linkedin_connection_message(state: State):
     logger.info("Writing the LinkedIn connection message")
 
+    if not action_exists("linkedin_connection_message", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+    
     request = state["request"]
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "linkedin_connection_message")
     messages = []
@@ -308,7 +327,7 @@ async def write_linkedin_connection_message(state: State):
     ))
     return {"contents": state["contents"]}
 
-async def llm_calls(messages: list[BaseMessage]):
+async def llm_calls(messages: list[BaseMessage]) -> BaseMessage:
     gemini_agent = ChatGoogleGenerativeAI(
         model="gemini-1.5-pro",
         temperature=0.7,
@@ -329,3 +348,12 @@ async def llm_calls(messages: list[BaseMessage]):
         logger.error(f"Error writing the LinkedIn message: {e}")
     
     return response
+
+def action_exists(
+        action: Literal["email", "followup","subject","linkedin_message","linkedin_followup","linkedin_connection_message"]
+        ,instructions: list[EmailInstructions]
+        ) -> bool:
+    types = [instruction.type for instruction in instructions]
+    if action in types:
+        return True
+    return False
