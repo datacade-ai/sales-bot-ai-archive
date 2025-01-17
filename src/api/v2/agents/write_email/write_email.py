@@ -344,9 +344,9 @@ async def llm_calls(messages: list[BaseMessage]) -> BaseMessage:
     )
 
     try:
-        response = await anthropic_agent.ainvoke(messages)
-    except Exception as e:
         response = await gemini_agent.ainvoke(messages)
+    except Exception as e:
+        response = await anthropic_agent.ainvoke(messages)
         logger.error(f"Error writing the LinkedIn message: {e}")
     
     return response
