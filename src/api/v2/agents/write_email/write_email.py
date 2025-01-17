@@ -121,12 +121,15 @@ async def write_subject(state: State):
         "language": request.approach.language,
         "personality": request.approach.personality
     })
-
+    
+    initial_email = state["contents"][0]["body"]
+    
     system_prompt = SystemMessage(content=system)
     subject_prompt_raw = open("src/api/v2/agents/write_email/prompts/rewrite_subject.txt").read()
     subject_prompt = subject_prompt_raw.format(
         **{
-            "pain_point": state["request"].pain_point,
+            "initial_email": initial_email,
+            #"pain_point": state["request"].pain_point,
             "recipient_employee_first_name": state["request"].recipient_employee_name.split(" ")[0],
             "instructions": instruction.instruction
         }
