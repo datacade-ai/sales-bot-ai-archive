@@ -5,15 +5,15 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from typing import TypedDict, Literal, Optional
 from src.logging import get_logger
 from ...request_response.write_email import WriteEmailsRequest
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import START, END
 from langchain_google_genai import ChatGoogleGenerativeAI
-import aiohttp
-from src.variables import NEST_API_BASE
+from src.api.v2.request_response.write_email import EmailInstructions
+import json
 
 logger = get_logger()
 
 class Email(TypedDict):
-    type: Literal["followup", "email"]
+    type: Literal["followup", "email","linkedin_message","linkedin_followup","linkedin_connection_message"]
     order: int
     body: str
     subject: Optional[str]
@@ -21,19 +21,19 @@ class Email(TypedDict):
 class State(TypedDict):
     messages: list[BaseMessage]
     request: WriteEmailsRequest
-    emails:list[Email]
+    contents:list[Email]
 
 async def write_email(request: WriteEmailsRequest):
     state = State(
         messages=[], 
         request=request,
-        emails=[]
+        contents=[]
         )
     
     graph = build_graph()
     result = await graph.ainvoke(state)
 
-    return result["emails"]
+    return {"contents": result["contents"], "context": request.context.model_dump()}
 
 def build_graph():
     graph_builder = StateGraph(State)
@@ -41,29 +41,25 @@ def build_graph():
     graph_builder.add_node("write_body", write_body)
     graph_builder.add_node("write_subject", write_subject)
     graph_builder.add_node("write_followup", write_followup)
+    graph_builder.add_node("write_linkedin_message", write_linkedin_message)
+    graph_builder.add_node("write_linkedin_followup", write_linkedin_followup)
+    graph_builder.add_node("write_linkedin_connection_message", write_linkedin_connection_message)
 
     graph_builder.add_edge(START, "write_body")
     graph_builder.add_edge("write_body", "write_subject")
     graph_builder.add_edge("write_subject", "write_followup")
-    graph_builder.add_edge("write_followup", END)
-
+    graph_builder.add_edge("write_followup", "write_linkedin_message")
+    graph_builder.add_edge("write_linkedin_message", "write_linkedin_followup")
+    graph_builder.add_edge("write_linkedin_followup", "write_linkedin_connection_message")
+    graph_builder.add_edge("write_linkedin_connection_message", END)
 
     return graph_builder.compile()
 
 async def write_body(state: State):
     logger.info("Writing the body")
-    gemini_agent = ChatGoogleGenerativeAI(
-        model="gemini-1.5-pro",
-        temperature=0.7,
-        max_tokens=None,
-        timeout=None,
-        max_retries=2,
-    )
 
-    anthropic_agent = ChatAnthropic(
-        model="REDACTED",
-        temperature=0.7
-    )
+    if not action_exists("email", state["request"].context.instructions):
+        return {"contents": state["contents"]}
 
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "email")
 
@@ -83,7 +79,6 @@ async def write_body(state: State):
         "instruction": instruction.instruction
     })
 
-
     request = state["request"]
     sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
@@ -91,87 +86,32 @@ async def write_body(state: State):
         "language": request.approach.language,
         "personality": request.approach.personality
     })
-
-
+    messages = []
     system_prompt = SystemMessage(content=system)
-    state["messages"].append(system_prompt)
+    messages.append(system_prompt)
 
     user_prompt = HumanMessage(content=prompt)
-    state["messages"].append(user_prompt)
+    messages.append(user_prompt)
 
-    try:
-        response = await gemini_agent.ainvoke(state["messages"])
-    except Exception as e:
-        response = await anthropic_agent.ainvoke(state["messages"])
-        logger.error(f"Error writing the body: {e}")
+    response = await llm_calls(messages)
 
-
-    state["messages"].append(response)
-    email = Email(
+    messages.append(response)
+    content = Email(
         type="email",
         order=0,
         body=response.content,
         subject=None
     )
-    state["emails"].append(email)
+    state["contents"].append(content)
 
-    return {"messages": state["messages"]}
-
-# async def rewrite_body_with_instructions(state: State):
-#     openai_agent = ChatAnthropic(
-#         model="REDACTED",
-#         temperature=0.7
-#     )
-
-#     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "email")
-    
-#     if not instruction or instruction.instruction == "":
-#         logger.info("skipped rewriting the email with instructions")
-#         email = Email(
-#             type="email",
-#             order=0,
-#             body=state["messages"][-1].content,
-#             subject=None
-#         )
-#         state["emails"].append(email)
-#         return {"messages": state["messages"], "emails": state["emails"]}
-
-#     logger.info("Rewriting the email with instructions")
-#     rewrite_prompt = HumanMessage(content=f"""
-#     Now rewrite the email with the following instructions.
-#     Do not use any information other than than what is already given in the last email.
-#     <instructions>
-#     {instruction.instruction}
-#     </instructions>
-#     """)
-
-#     state["messages"].append(rewrite_prompt)
-
-#     response = await openai_agent.ainvoke(state["messages"])
-#     state["messages"].append(response)
-
-#     email = Email(
-#         type="email",
-#         order=0,
-#         body=response.content,
-#         subject=None
-#     )
-#     state["emails"].append(email)
-#     return {"messages": state["messages"], "emails": state["emails"]}
+    return {"messages": messages, "contents": state["contents"]}
 
 async def write_subject(state: State):
-    anthropic_agent = ChatAnthropic(
-        model="REDACTED",
-        temperature=0.7
-    )
+    logger.info("Writing the subject")
 
-    gemini_agent = ChatGoogleGenerativeAI(
-        model="gemini-1.5-pro",
-        temperature=0.7,
-        max_tokens=None,
-        timeout=None,
-        max_retries=2,
-    )
+    if not action_exists("subject", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+
     instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "subject")
 
     request = state["request"]
@@ -181,19 +121,15 @@ async def write_subject(state: State):
         "language": request.approach.language,
         "personality": request.approach.personality
     })
-
-    # logger.info("Writing the subject")
-    # system = \
-    # """You will be asked to write a statement and then you maybe asked to rewrite it based on some instructions.
-    # You will not do anything else but write the statement.
-    # reply with ONLY the statement.
-    # """
-
+    
+    initial_email = state["contents"][0]["body"]
+    
     system_prompt = SystemMessage(content=system)
     subject_prompt_raw = open("src/api/v2/agents/write_email/prompts/rewrite_subject.txt").read()
     subject_prompt = subject_prompt_raw.format(
         **{
-            "pain_point": state["request"].pain_point,
+            "initial_email": initial_email,
+            #"pain_point": state["request"].pain_point,
             "recipient_employee_first_name": state["request"].recipient_employee_name.split(" ")[0],
             "instructions": instruction.instruction
         }
@@ -201,41 +137,18 @@ async def write_subject(state: State):
     subject_prompt_obj = HumanMessage(content=subject_prompt)
     subject_prompts = [system_prompt, subject_prompt_obj]
     
-    try:
-        response = await gemini_agent.ainvoke(subject_prompts)
-    except Exception as e:
-        response = await anthropic_agent.ainvoke(subject_prompts)
-        logger.error(f"Error writing the subject: {e}")
+    response = await llm_calls(subject_prompts)
     subject_prompts.append(response)
 
-    state["emails"][0]["subject"] = response.content
-    return {"emails": state["emails"]}
+    state["contents"][0]["subject"] = response.content
+    return {"contents": state["contents"]}
     
 async def write_followup(state: State):
-    anthropic_agent = ChatAnthropic(
-        model="REDACTED",
-        temperature=0.7
-    )
-
-    gemini_agent = ChatGoogleGenerativeAI(
-        model="gemini-1.5-pro",
-        temperature=0.7,
-        max_tokens=None,
-        timeout=None,
-        max_retries=2,
-    )
-
     logger.info("Writing the followup")
-#     system = \
-#     """
-# You will be given an email and you have to write its followups. the number of followups can vary 
-# each followup may optionally contain user instructions that you have to follow in writing the followup.
-# YOU WILL ONLY RETURN THE EMAIL BODY NO SUBJECT OR SIGNATURE
-# You will not reveal any information about your identity.
-# You will not reveal anything about being an AI model.
-# You will not reveal anything about being an assistant.
-# You will only reply with an email body.
-#     """
+
+    if not action_exists("followup", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+
     request = state["request"]
     sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
@@ -244,12 +157,11 @@ async def write_followup(state: State):
         "personality": request.approach.personality
     })
 
-
     system_prompt = SystemMessage(content=system)
 
     prompts = [system_prompt]
 
-    initial_email = state["emails"][0]["body"]
+    initial_email = state["contents"][0]["body"]
     follow_up_content = []
 
     for x in state["request"].context.instructions:
@@ -268,19 +180,185 @@ async def write_followup(state: State):
                 human_prompt.content += f"\n\nAdditional instructions:\n{x.instruction}"
             
             prompts.append(human_prompt)
-            try:
-                response = await gemini_agent.ainvoke(prompts)
-            except Exception as e:
-                response = await anthropic_agent.ainvoke(prompts)
-                logger.error(f"Error writing the followup: {e}")
+            response = await llm_calls(prompts)
             prompts.append(response)
             
             follow_up_content.append(response.content)
             
-            state["emails"].append(Email(
+            state["contents"].append(Email(
                 type="followup",
                 order=x.order,
                 body=response.content,
-                subject=state["emails"][0]["subject"]
+                subject=state["contents"][0]["subject"]
             ))
-    return {"emails": state["emails"]}
+    return {"contents": state["contents"]}
+
+async def write_linkedin_message(state: State):
+    logger.info("Writing the LinkedIn message")
+
+    if not action_exists("linkedin_message", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+    
+    request = state["request"]
+    instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "linkedin_message")
+    messages = []
+    sys_prompt_raw = open("REDACTED.txt", encoding="utf8").read()
+    system = sys_prompt_raw.format(**{
+        "tone": request.approach.tone,
+        "language": request.approach.language,
+        "personality": request.approach.personality
+    })
+
+    system_prompt = SystemMessage(content=system)
+    messages.append(system_prompt)
+
+    prompt_raw = open("src/api/v2/agents/write_email/prompts/linkedin_message.txt").read()
+    prompt = prompt_raw.format(**{
+        "product_service_name": request.product_service_name,
+        "recipient_employee_name": request.recipient_employee_name,
+        "recipient_employee_title": request.recipient_employee_title,
+        "recipient_company_name": request.recipient_company_name,
+        "product_service_description": request.product_service_description,
+        "product_service": request.product_service,
+        "pain_point": request.pain_point,
+        "key_feature": request.key_feature,
+        "proof_point": request.proof_point,
+        "research": request.research,
+        "instruction": instruction.instruction
+    })
+
+    user_prompt = HumanMessage(content=prompt)
+    messages.append(user_prompt)
+
+    response = await llm_calls(messages)
+
+    state["contents"].append(Email(
+        type="linkedin_message",
+        order=instruction.order,
+        body=response.content,
+        subject=None
+    ))
+    return {"contents": state["contents"]}
+
+async def write_linkedin_followup(state: State):
+    logger.info("Writing the followup")
+
+    if not action_exists("linkedin_followup", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+    
+    request = state["request"]
+    sys_prompt_raw = open("REDACTED.txt", encoding="utf8").read()
+    system = sys_prompt_raw.format(**{
+        "tone": request.approach.tone,
+        "language": request.approach.language,
+        "personality": request.approach.personality
+    })
+
+    system_prompt = SystemMessage(content=system)
+
+    prompts = [system_prompt]
+    initial_message = next(message.get("body") for message in state["contents"] if message.get("type") == "linkedin_message" and message.get("order") == 0)
+    followup_content = []
+
+    for x in state["request"].context.instructions:
+        if x.type == "linkedin_followup":
+            follow_up_number = x.order
+            prompt_template = open("REDACTED.txt").read().format(
+                initial_message=initial_message,
+                follow_up_number=follow_up_number,
+                follow_up_content="\nNew follow up:\n".join(followup_content)
+            )
+            human_prompt = HumanMessage(content=prompt_template)
+            prompts.append(human_prompt)
+
+            if x.instruction:
+                human_prompt.content += f"\n\nAdditional instructions:\n{x.instruction}"
+            
+            prompts.append(human_prompt)
+            response = await llm_calls(prompts)
+            prompts.append(response)
+            
+            followup_content.append(response.content)
+
+            state["contents"].append(Email(
+                type="linkedin_followup",
+                order=x.order,
+                body=response.content,
+                subject=None
+            ))
+    return {"contents": state["contents"]}
+
+
+async def write_linkedin_connection_message(state: State):
+    logger.info("Writing the LinkedIn connection message")
+
+    if not action_exists("linkedin_connection_message", state["request"].context.instructions):
+        return {"contents": state["contents"]}
+    
+    request = state["request"]
+    instruction = next(instruction for instruction in state['request'].context.instructions if instruction.type == "linkedin_connection_message")
+    messages = []
+    
+    sys_prompt_raw = open("REDACTED.txt", encoding="utf8").read()
+    system = sys_prompt_raw.format(**{
+        "tone": request.approach.tone,
+        "language": request.approach.language,
+        "personality": request.approach.personality
+    })
+
+    system_prompt = SystemMessage(content=system)
+    messages.append(system_prompt)
+
+    prompt_raw = open("src/api/v2/agents/write_email/prompts/linkedin_connection.txt").read()
+    prompt = prompt_raw.format(**{
+        "recipient_employee_name": request.recipient_employee_name,
+        "recipient_employee_title": request.recipient_employee_title,
+        "recipient_company_name": request.recipient_company_name,
+        "product_service_name": request.product_service_name,
+        "research": request.research,
+        "instruction": instruction.instruction
+    })
+
+    user_prompt = HumanMessage(content=prompt)
+    messages.append(user_prompt)
+
+    response = await llm_calls(messages)
+
+    state["contents"].append(Email(
+        type="linkedin_connection_message",
+        order=instruction.order,
+        body=response.content,
+        subject=None
+    ))
+    return {"contents": state["contents"]}
+
+async def llm_calls(messages: list[BaseMessage]) -> BaseMessage:
+    gemini_agent = ChatGoogleGenerativeAI(
+        model="gemini-1.5-pro",
+        temperature=0.7,
+        max_tokens=None,
+        timeout=None,
+        max_retries=2,
+    )
+
+    anthropic_agent = ChatAnthropic(
+        model="REDACTED",
+        temperature=0.7
+    )
+
+    try:
+        response = await anthropic_agent.ainvoke(messages)
+    except Exception as e:
+        response = await gemini_agent.ainvoke(messages)
+        logger.error(f"Error writing the LinkedIn message: {e}")
+    
+    return response
+
+def action_exists(
+        action: Literal["email", "followup","subject","linkedin_message","linkedin_followup","linkedin_connection_message"]
+        ,instructions: list[EmailInstructions]
+        ) -> bool:
+    types = [instruction.type for instruction in instructions]
+    if action in types:
+        return True
+    return False

@@ -8,7 +8,7 @@ from db_models.whitelist_document import WhitelistDocument
 from db_models.check_points import CheckPointModel
 from db_models.campaign_smith_history import CampaignSmithHistory
 from typing import Optional
-from api.v2.agents.lead_search.models.leads import LeadData
+from src.api.v2.agents.lead_search.models.leads import LeadData
 import sys
 from src.logging import get_logger
 
@@ -47,15 +47,13 @@ async def get_collection(collection_name:str):
 async def init_db():
     try:
         async_mongodb_database = await get_db()
-        connection = await init_beanie(
+        await init_beanie(
             database=async_mongodb_database,
             document_models=models,
         )
 
-        data = await get_collection("campaigns")
- 
-        logger.info(f"MongoDB connected: {data.name}")
-
+        collections = await async_mongodb_database.list_collection_names()
+        logger.info(f"Available collections: {collections}")
     except Exception as e:
         logger.error(f"Failed to start MongoDB. error={e}")
         sys.exit(1)

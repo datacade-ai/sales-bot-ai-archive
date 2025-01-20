@@ -7,12 +7,9 @@ async def classify_email(email:str) -> ClassifyEmailResponse:
     system = \
     """
     You are an expert at classifying email responses into one of these categories:
-        - Very Positive: Clear strong interest or commitment to buy/proceed
         - Positive: Shows interest, engagement, or willingness to continue discussion
         - Neutral: Routine communication or unclear sentiment
         - Negative: Shows disinterest, objections, or rejection
-        - Out of Office: Automated absence notification
-        - No Response: Use this only if there is no actual message content
     Return only the category name, no other text or formatting.
     """
     messages = [

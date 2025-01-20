@@ -1,7 +1,6 @@
-from api.v2.agents.research.tools import google_search, google_news_search, get_webpage
+from api.v2.agents.research.tools import get_webpage
 from langgraph.graph import START, MessagesState, StateGraph,END
 from langchain_openai import ChatOpenAI
-from langgraph.prebuilt import ToolNode
 from langchain_core.messages import SystemMessage, HumanMessage
 from typing import List
 import aiohttp
@@ -11,9 +10,7 @@ from api.v2.agents.research.dto.llm_responses import SearchQueries, IsRelevant, 
 from api.v2.request_response.research import ResearchResponse
 import asyncio
 from langchain_google_genai import ChatGoogleGenerativeAI
-from datetime import datetime
 from src.logging import get_logger
-from langchain_google_genai import ChatGoogleGenerativeAI
 
 logger = get_logger()
 
@@ -163,7 +160,6 @@ async def get_summary(state:ResearchState):
 #   return {"summaries": summaries}
 
 async def research_model(state:ResearchState):
-  current_datetime = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
   
   model = ChatGoogleGenerativeAI(model="gemini-1.5-flash",temperature=0.1) 
   #model = ChatOpenAI(model="gpt-4o-mini",temperature=0)
@@ -176,7 +172,7 @@ async def research_model(state:ResearchState):
   if is_first:
         # Use values from state instead
         messages.append(HumanMessage(content=f"""
-                                     
+            
         Question: {state['question']}
         Context: {state['context']}
         Company Name: {state.get('company_name', '')}

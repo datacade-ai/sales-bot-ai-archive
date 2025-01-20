@@ -10,7 +10,6 @@ from api.v2.agents.lead_search.utils.verify_email import email_verifier
 from api.v2.agents.research.graph import research_assistant
 from api.v2.email_response_classification import classify_email
 from api.v2.request_response.email_verification import EmailVerificationRequest, EmailVerificationResponse, VerifyEmailRequest
-from api.v2.request_response.research import ResearchRequest, ResearchResponse
 from .request_response.write_email import WriteEmailsRequest
 from .agents.write_email.write_email import write_email
 from .request_response.signup_info import SignupInfoRequest
@@ -19,9 +18,12 @@ from .agents.campaign_smith.views import get_full_thread, initiate_conversation,
 from .request_response.classify_email import ClassifyEmailRequest, ClassifyEmailResponse
 from .agents.lead_search.graph import get_leads
 from .request_response.find_leads import FindLeadsRequest
+from src.api.v2.agents.lead_search_ocean.dto.find_leads import FindLeadsRequest as FindLeadsOceanRequest
 from fastapi import BackgroundTasks
-
-
+from .agents.lead_search_ocean.graph import find_leads as find_leads_ocean
+from .lead_databases.oceanio.oceanio import people_search
+from .agents.gpt_researcher.views import get_research_report
+from .agents.gpt_researcher.dto.research_request import ResearchRequest,ResearchResponse
 router = APIRouter()
 
 @router.get("/")
@@ -74,12 +76,28 @@ async def email_verification_endpoint(request: EmailVerificationRequest) -> Emai
     return response
 
 @router.post("/company-research")
-async def company_research_endpoint(request: CompanyResearchInput,background_tasks:BackgroundTasks):
-    background_tasks.add_task(research_endpoint,request)
-    return {"message":"Success"}
+async def company_research_endpoint(request: ResearchRequest):
+    response = await get_research_report(request)
+    return response
 
 @router.post("/verify-email")
 async def verify_email_endpoint(request: VerifyEmailRequest):
     response = await email_verifier(request.email)
     return response
+
+@router.post("/find-leads-ocean")
+async def find_leads_ocean_endpoint(request:FindLeadsOceanRequest):
+    print("Finding leads!")
+    response = await find_leads_ocean(request)
+    return response
+
+@router.post("/find-leads-ocean-sample")
+async def find_leads_ocean_sample_endpoint(request:FindLeadsOceanRequest):
+    response = await people_search(
+        people_filters=request.peopleFilters,
+        companies_filters=request.companiesFilters,
+        size=5
+    )
+    return response
+
 
