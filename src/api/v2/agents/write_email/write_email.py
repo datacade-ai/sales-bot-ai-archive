@@ -263,8 +263,8 @@ async def write_linkedin_followup(state: State):
     for x in state["request"].context.instructions:
         if x.type == "linkedin_followup":
             follow_up_number = x.order
-            prompt_template = open("src/api/v2/agents/write_email/prompts/write_followup.txt").read().format(
-                initial_email=initial_message,
+            prompt_template = open("REDACTED.txt").read().format(
+                initial_message=initial_message,
                 follow_up_number=follow_up_number,
                 follow_up_content="\nNew follow up:\n".join(followup_content)
             )
