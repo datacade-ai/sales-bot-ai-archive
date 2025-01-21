@@ -8,7 +8,7 @@ from src.api.v2.agents.lead_search.models.leads import LeadData
 logger = get_logger()
 
 async def send_data_to_backend(lead: Lead, context: dict):
-    url = f"{NEST_API_BASE}/campaigns.ai/v2"
+    url = f"{NEST_API_BASE}/ai/create-lead"
     object = FindLeadsResponse(
         lead=lead,      
         context=context 
