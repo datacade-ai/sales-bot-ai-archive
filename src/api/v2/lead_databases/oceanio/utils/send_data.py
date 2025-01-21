@@ -28,6 +28,8 @@ async def send_data_to_backend(lead: Lead, context: dict):
             async with session.post(url, json=data) as response:
                 data = await response.json()
                 logger.info(f"Sent lead {lead.id} to backend")
+                logger.info(data)
                 return data
     except Exception as e:
         logger.error(f"Error sending data to backend: {str(e)}")
+        raise
