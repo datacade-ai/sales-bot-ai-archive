@@ -263,8 +263,8 @@ async def write_linkedin_followup(state: State):
     for x in state["request"].context.instructions:
         if x.type == "linkedin_followup":
             follow_up_number = x.order
-            prompt_template = open("src/api/v2/agents/write_email/prompts/write_followup.txt").read().format(
-                initial_email=initial_message,
+            prompt_template = open("REDACTED.txt").read().format(
+                initial_message=initial_message,
                 follow_up_number=follow_up_number,
                 follow_up_content="\nNew follow up:\n".join(followup_content)
             )
@@ -347,9 +347,9 @@ async def llm_calls(messages: list[BaseMessage]) -> BaseMessage:
     )
 
     try:
-        response = await anthropic_agent.ainvoke(messages)
-    except Exception as e:
         response = await gemini_agent.ainvoke(messages)
+    except Exception as e:
+        response = await anthropic_agent.ainvoke(messages)
         logger.error(f"Error writing the LinkedIn message: {e}")
     
     return response
