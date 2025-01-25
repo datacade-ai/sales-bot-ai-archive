@@ -26,6 +26,7 @@ class Context(pydantic.BaseModel):
     campaignId:Optional[int] = None
     userOrganizationId:Optional[int] = None
     leadId:Optional[int] = None
+    organizationLeadId:Optional[int] = None
 
     @field_validator('instructions')
     @classmethod
