@@ -1,5 +1,7 @@
 from langgraph.graph import StateGraph, MessagesState,START,END
 from typing import List
+
+from pydantic import BaseModel, Field
 from src.api.v2.lead_databases.apollo.dto.lead import Lead
 from src.api.v2.agents.lead_search_ocean.dto.find_leads import FindLeadsRequest as FindLeadsOceanRequest
 from src.api.v2.lead_databases.oceanio.dto.people_search import PeopleFilters,CompaniesFilters
@@ -7,6 +9,8 @@ from src.api.v2.lead_databases.oceanio.oceanio import people_search,company_sear
 from src.api.v2.agents.lead_search.utils.find_email import email_finder
 from src.logging import get_logger
 from src.api.v2.lead_databases.oceanio.utils.send_data import send_data_to_backend
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import SystemMessage, HumanMessage
 
 logger = get_logger()
 
@@ -52,6 +56,10 @@ async def find_emails_node(state:LeadSearchOceanState):
             lead.email = result.email
             lead.mx_records = result.info["mx_records"]
             lead.smtp_provider = result.info["smtp_provider"]
+            
+            city_and_country = await get_city_and_country(lead.city, lead.country)
+            lead.city = city_and_country.city
+            lead.country = city_and_country.country
             
             company = await company_search(lead.recipient_company.domain)
             lead.recipient_company = company
@@ -104,3 +112,19 @@ async def find_leads(input:FindLeadsOceanRequest):
     response = await graph.ainvoke(state)
 
     return response["selected_leads"]
+
+class CityAndCountry(BaseModel):
+    city: str = Field(description="The correct city name")
+    country: str = Field(description="The correct country name")
+
+async def get_city_and_country(city:str, country:str) -> CityAndCountry:
+    model = ChatOpenAI(
+        model="gpt-4o-mini",
+        temperature=0
+    ).with_structured_output(CityAndCountry)
+
+    print(city, country)
+    prompt = SystemMessage(content=open("src/api/v2/agents/lead_search_ocean/search_city.txt", "r").read())
+    response = await model.ainvoke([prompt, HumanMessage(content=f"City: {city}\nCountry: {country}")])
+    print(response)
+    return response
