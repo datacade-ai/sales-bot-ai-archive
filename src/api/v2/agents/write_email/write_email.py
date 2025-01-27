@@ -354,7 +354,8 @@ async def write_linkedin_connection_message(state: State):
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
-        "personality": request.approach.personality
+        "personality": request.approach.personality,
+        "current_date_time": current_date_time
     })
 
     system_prompt = SystemMessage(content=system)
