@@ -7,10 +7,6 @@ load_dotenv()
 # OpenAI
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# DeepSeek
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
-DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL")
-
 # MongoDBpy
 MONGO_DBNAME = os.getenv("MONGO_DBNAME")
 MONGO_USERNAME = os.getenv("MONGO_USERNAME")

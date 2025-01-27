@@ -9,13 +9,8 @@ from langgraph.graph import START, END
 from langchain_google_genai import ChatGoogleGenerativeAI
 from src.api.v2.request_response.write_email import EmailInstructions
 import json
-from langchain_openai import ChatOpenAI
-from src.variables import DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL
-from datetime import datetime
 
 logger = get_logger()
-
-current_date_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 class Email(TypedDict):
     type: Literal["followup", "email","linkedin_message","linkedin_followup","linkedin_connection_message"]
@@ -89,8 +84,7 @@ async def write_body(state: State):
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
-        "personality": request.approach.personality,
-        "current_date_time": current_date_time
+        "personality": request.approach.personality
     })
     messages = []
     system_prompt = SystemMessage(content=system)
@@ -101,13 +95,6 @@ async def write_body(state: State):
 
     response = await llm_calls(messages)
 
-    system_prompt_cleaner = SystemMessage(content=open("REDACTED.txt").read())
-    human_prompt_cleaner = HumanMessage(content=response.content)
-    messages_cleaner = [system_prompt_cleaner, human_prompt_cleaner]
-    response_cleaner = await llm_calls_cleaner(messages_cleaner)
-
-    response = response_cleaner
-    
     messages.append(response)
     content = Email(
         type="email",
@@ -132,8 +119,7 @@ async def write_subject(state: State):
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
-        "personality": request.approach.personality,
-        "current_date_time": current_date_time
+        "personality": request.approach.personality
     })
     
     initial_email = state["contents"][0]["body"]
@@ -152,14 +138,6 @@ async def write_subject(state: State):
     subject_prompts = [system_prompt, subject_prompt_obj]
     
     response = await llm_calls(subject_prompts)
-
-    system_prompt_cleaner = SystemMessage(content=open("REDACTED.txt").read())
-    human_prompt_cleaner = HumanMessage(content=response.content)
-    messages_cleaner = [system_prompt_cleaner, human_prompt_cleaner]
-    response_cleaner = await llm_calls_cleaner(messages_cleaner)
-
-    response = response_cleaner
-
     subject_prompts.append(response)
 
     state["contents"][0]["subject"] = response.content
@@ -176,8 +154,7 @@ async def write_followup(state: State):
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
-        "personality": request.approach.personality,
-        "current_date_time": current_date_time
+        "personality": request.approach.personality
     })
 
     system_prompt = SystemMessage(content=system)
@@ -197,22 +174,13 @@ async def write_followup(state: State):
                 follow_up_content="\nNew follow up:\n".join(follow_up_content)
             )
             human_prompt = HumanMessage(content=prompt_template)
-            #prompts.append(human_prompt) -> this was repeated!
+            prompts.append(human_prompt)
 
             if x.instruction:
                 human_prompt.content += f"\n\nAdditional instructions:\n{x.instruction}"
             
             prompts.append(human_prompt)
-
             response = await llm_calls(prompts)
-
-            system_prompt_cleaner = SystemMessage(content=open("REDACTED.txt").read())
-            human_prompt_cleaner = HumanMessage(content=response.content)
-            messages_cleaner = [system_prompt_cleaner, human_prompt_cleaner]
-            response_cleaner = await llm_calls_cleaner(messages_cleaner)
-
-            response = response_cleaner
-
             prompts.append(response)
             
             follow_up_content.append(response.content)
@@ -238,8 +206,7 @@ async def write_linkedin_message(state: State):
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
-        "personality": request.approach.personality,
-        "current_date_time": current_date_time
+        "personality": request.approach.personality
     })
 
     system_prompt = SystemMessage(content=system)
@@ -265,15 +232,6 @@ async def write_linkedin_message(state: State):
 
     response = await llm_calls(messages)
 
-    system_prompt_cleaner = SystemMessage(content=open("REDACTED.txt").read())
-    human_prompt_cleaner = HumanMessage(content=response.content)
-    messages_cleaner = [system_prompt_cleaner, human_prompt_cleaner]
-    response_cleaner = await llm_calls_cleaner(messages_cleaner)
-
-    response = response_cleaner
-
-    messages.append(response)
-
     state["contents"].append(Email(
         type="linkedin_message",
         order=instruction.order,
@@ -293,8 +251,7 @@ async def write_linkedin_followup(state: State):
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
-        "personality": request.approach.personality,
-        "current_date_time": current_date_time
+        "personality": request.approach.personality
     })
 
     system_prompt = SystemMessage(content=system)
@@ -312,21 +269,13 @@ async def write_linkedin_followup(state: State):
                 follow_up_content="\nNew follow up:\n".join(followup_content)
             )
             human_prompt = HumanMessage(content=prompt_template)
-            #prompts.append(human_prompt) -> this was repeated!
+            prompts.append(human_prompt)
 
             if x.instruction:
                 human_prompt.content += f"\n\nAdditional instructions:\n{x.instruction}"
             
             prompts.append(human_prompt)
             response = await llm_calls(prompts)
-
-            system_prompt_cleaner = SystemMessage(content=open("REDACTED.txt").read())
-            human_prompt_cleaner = HumanMessage(content=response.content)
-            messages_cleaner = [system_prompt_cleaner, human_prompt_cleaner]
-            response_cleaner = await llm_calls_cleaner(messages_cleaner)
-
-            response = response_cleaner
-
             prompts.append(response)
             
             followup_content.append(response.content)
@@ -384,7 +333,6 @@ async def write_linkedin_connection_message(state: State):
     return {"contents": state["contents"]}
 
 async def llm_calls(messages: list[BaseMessage]) -> BaseMessage:
-    
     gemini_agent = ChatGoogleGenerativeAI(
         model="gemini-1.5-pro",
         temperature=0.7,
@@ -398,48 +346,13 @@ async def llm_calls(messages: list[BaseMessage]) -> BaseMessage:
         temperature=0.7
     )
 
-    deepseek_agent = ChatOpenAI(
-        model="deepseek-chat",
-        api_key=DEEPSEEK_API_KEY,
-        temperature=0.8,
-        base_url=DEEPSEEK_BASE_URL
-    )
-    
     try:
-        response = await deepseek_agent.ainvoke(messages)
-
-    except Exception as e:
-        logger.error(f"DeepSeek error: {e}, using Anthropic")
-        response = await anthropic_agent.ainvoke(messages)
-        logger.error(f"Error writing the message: {e}")
-    return response
-
-
-async def llm_calls_cleaner(messages: list[BaseMessage]) -> BaseMessage:
-    
-    gemini_agent = ChatGoogleGenerativeAI(
-        model="gemini-1.5-flash",
-        temperature=0.7,
-        max_tokens=None,
-        timeout=None,
-        max_retries=2,
-    )
-
-    chat_gpt_agent = ChatOpenAI(
-        model="gpt-4o-mini",
-        temperature=0
-    )
-    
-
-    try:
-        response = await chat_gpt_agent.ainvoke(messages)
-
-    except Exception as e:
-        logger.error(f"ChatGPT error: {e}, using Gemini")
         response = await gemini_agent.ainvoke(messages)
-        logger.error(f"Error writing the message: {e}")
+    except Exception as e:
+        response = await anthropic_agent.ainvoke(messages)
+        logger.error(f"Error writing the LinkedIn message: {e}")
+    
     return response
-
 
 def action_exists(
         action: Literal["email", "followup","subject","linkedin_message","linkedin_followup","linkedin_connection_message"]
