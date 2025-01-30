@@ -13,12 +13,23 @@ class OceanioAPI:
         self.environment = os.getenv("ENVIRONMENT")
 
     async def people_search(self,params:PeopleSearchParams):
+        {'size': 5, 'from': 1, 'peopleFilters': {'seniorities': ['Director', 'C-Level', 'Head'], 'departments': ['Engineering'], 'countries': ['us'], 'keywords': ['AI']}, 'companiesFilters': {'ecommerce': False}, 'onePersonPerDomain': True}
+
+        totalPeopleCountPayload = params.model_dump(exclude_none=True,by_alias=True)
+        totalPeopleCountPayload["size"] = 1
+        totalPeopleCountPayload["onePersonPerDomain"] = False
+        
         if self.environment in ["prod","stage"]:
             url = f"{self.base_url}/search/people"
             data = params.model_dump(exclude_none=True,by_alias=True)
             print(data)
             print(f"getting {data['size']} leads starting from {data['from']}")
-            return await self.post(url,data)
+            orignal = await self.post(url,data)
+            
+            forCompanyTotal = await self.post(url,totalPeopleCountPayload)
+            orignal["total"] = forCompanyTotal["total"]
+            
+            return orignal
         else:
             logger.info("Using fake data for people search")
             with open("stash.json","r",encoding="utf-8") as f:

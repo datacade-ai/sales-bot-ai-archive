@@ -145,5 +145,4 @@ class PeopleSearchParams(BaseModel):
 class PeopleSearchResponse(BaseModel):
     leads:List[Lead]
     context:dict
-    totalAvailable:int
-    totalExtracted:int
+    total:int

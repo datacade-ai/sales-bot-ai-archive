@@ -47,8 +47,7 @@ async def people_search(
     results = PeopleSearchResponse(
         leads=leads,
         context={} if not context else context,
-        totalAvailable=results_raw["total"],
-        totalExtracted=total_extracted
+        total=results_raw["total"]
     )
 
     if context:
