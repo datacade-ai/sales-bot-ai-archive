@@ -172,7 +172,7 @@ async def write_followup(state: State):
         return {"contents": state["contents"]}
 
     request = state["request"]
-    sys_prompt_raw = open("src/api/v2/agents/write_email/prompts/personality_sys.txt", encoding="utf8").read()
+    sys_prompt_raw = open("REDACTED.txt", encoding="utf8").read()
     system = sys_prompt_raw.format(**{
         "tone": request.approach.tone,
         "language": request.approach.language,
@@ -407,7 +407,7 @@ async def llm_calls(messages: list[BaseMessage]) -> BaseMessage:
     )
     
     try:
-        response = await deepseek_agent.ainvoke(messages)
+        response = await gemini_agent.ainvoke(messages)
 
     except Exception as e:
         logger.error(f"DeepSeek error: {e}, using Anthropic")
